@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 7: Publish-Subscribe &amp; MQTT - The Internet of Things</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#server-side-stack">The Server-Side Stack</a></li>
+        <li><a href="#wsgi" class="toc-h3">WSGI: The Middle Layer</a></li>
+        <li><a href="#full-stack-flow" class="toc-h3">The Full Stack in Action</a></li>
+        <li><a href="#apis-in-the-wild">APIs in the Wild</a></li>
+        <li><a href="#pubsub-pattern">The Publish-Subscribe Pattern</a></li>
+        <li><a href="#mqtt-protocol">MQTT: The IoT Messaging Protocol</a></li>
+        <li><a href="#mqtt-topics" class="toc-h3">Topics and Wildcards</a></li>
+        <li><a href="#mqtt-python">MQTT in Python</a></li>
+        <li><a href="#i3-marketplace">I3: An IoT Marketplace for Smart Cities</a></li>
+        <li><a href="#looking-ahead">Looking Ahead</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 7</span>
+        <h1>Publish-Subscribe &amp; MQTT</h1>
+        <p class="chapter-subtitle">How IoT devices communicate at scale: the messaging patterns and protocols that power real-time data flow.</p>
+        <div class="chapter-meta">
+          <span>Based on Lecture 7</span>
+          <span>~20 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 6 (HTTP, REST, JSON).</em></p>
+        <ul>
+          <li>Contrast the request-response pattern with the publish-subscribe pattern</li>
+          <li>Explain how MQTT decouples producers from consumers using topics and a broker</li>
+          <li>Describe MQTT Quality of Service levels (QoS 0, 1, 2) and when to use each</li>
+          <li>Set up a Mosquitto broker and write MQTT publishers and subscribers in Python</li>
+          <li>Design an MQTT topic hierarchy for an IoT deployment</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: APIs in the Wild
+           ============================================================ -->
+      <h2 id="apis-in-the-wild">APIs in the Wild</h2>
+
+      <p class="lead">
+        In Chapter 6, we built our own APIs. Now let us step back and appreciate just how pervasive APIs have become in the modern software landscape. Every time two software systems need to talk to each other, an API is the interface that makes it possible. APIs are how your weather app gets forecasts, how your smart speaker processes voice commands, and how millions of IoT devices report their data to the cloud. They are, quite literally, the connective tissue of the digital world.
+      </p>
+
+      <p>
+        Consider the <strong>OpenAI API</strong>, which provides programmatic access to large language models like GPT-4. Instead of typing queries into a chat interface, a developer can write a few lines of Python to send a prompt and receive a response. The code is remarkably concise: you import the OpenAI client library, authenticate with an API key, and call <code>client.responses.create()</code> with your desired model and input. Behind that simple function call, your request travels to OpenAI's servers, is processed by a massive neural network running on specialized hardware, and the generated text flows back to your program. The complexity is enormous, but the API hides it behind a clean, well-documented interface.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>from openai import OpenAI
+
+client = OpenAI(api_key="your-api-key-here")
+
+user_input = input("Ask a question: ")
+response = client.responses.create(
+    model="gpt-4",
+    input=user_input
+)
+print(response)</code></pre>
+      </div>
+
+      <p>
+        Or consider the <strong>eBird API</strong>, maintained by the Cornell Lab of Ornithology. eBird provides access to one of the largest biodiversity databases in the world &mdash; hundreds of millions of bird observations submitted by citizen scientists. With an API key and a simple <code>curl</code> command or Python request, you can query for recent bird sightings in any region, retrieve historical data, or look up species information. There are even Python wrapper libraries that make the API feel like a native part of your code. The data is real, the access is free (with registration), and the possibilities for IoT integration &mdash; imagine a birdhouse with a camera and an ML classifier that logs sightings to eBird automatically &mdash; are delightful.
+      </p>
+
+      <p>
+        These examples illustrate a fundamental truth about modern software: <strong>APIs are everywhere</strong>. They are how software systems talk to each other, how services expose their capabilities, and how the IoT ecosystem holds together. When your Raspberry Pi reads a temperature sensor and posts the data to a cloud dashboard, it is calling an API. When a mobile app displays real-time parking availability, it is consuming an API fed by embedded sensors in the pavement. The request-response pattern of HTTP APIs works beautifully for many of these interactions. But as we are about to see, it is not always the right tool for the job.
+      </p>
+
+      <!-- ============================================================
+           Section 3: The Publish-Subscribe Pattern
+           ============================================================ -->
+      <h2 id="pubsub-pattern">The Publish-Subscribe Pattern</h2>
+
+      <p class="lead">
+        The HTTP request-response model we explored in the last two chapters is powerful and intuitive: a client asks, a server answers. But consider an IoT scenario where hundreds of temperature sensors are generating readings every few seconds, and dozens of different applications &mdash; a dashboard, a data logger, an alerting system, a machine learning pipeline &mdash; all need access to that data. In the request-response model, every consumer would need to periodically poll every sensor, creating a tangled web of connections. There is a better way, and it is called <span class="key-term" data-note-id="note-publish-subscribe">publish-subscribe</span>.
+      </p>
+<aside class="margin-note" id="note-publish-subscribe">A messaging pattern where senders (publishers) do not send messages directly to receivers (subscribers). Instead, messages are categorized into topics and delivered by a broker to all interested subscribers.</aside>
+
+      <p>
+        The publish-subscribe (pub/sub) pattern fundamentally <strong>decouples producers from consumers</strong>. Instead of a client talking directly to a server, there are three roles: <em>publishers</em>, <em>subscribers</em>, and a <em>broker</em>. Publishers produce messages and send them to the broker, tagged with a <strong>topic</strong> that describes what the message is about. Subscribers tell the broker which topics they are interested in. The broker receives messages from publishers and forwards them to all subscribers who have expressed interest in the relevant topic. Publishers do not need to know who the subscribers are, how many there are, or even whether any exist at all. Subscribers do not need to know where the data comes from. The broker handles all the routing.
+      </p>
+
+      <div class="interactive-diagram">
+        <div class="diagram-title">The Publish-Subscribe Pattern</div>
+        <svg viewBox="0 0 680 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram showing the publish-subscribe pattern: multiple publishers on the left send messages through a central broker to multiple subscribers on the right.">
+          <defs>
+            <linearGradient id="pubGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#059669"/>
+              <stop offset="100%" stop-color="#047857"/>
+            </linearGradient>
+            <linearGradient id="brokerGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#DC2626"/>
+              <stop offset="100%" stop-color="#B91C1C"/>
+            </linearGradient>
+            <linearGradient id="subGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2563EB"/>
+              <stop offset="100%" stop-color="#1D4ED8"/>
+            </linearGradient>
+            <filter id="pubsubShadow" x="-4%" y="-4%" width="108%" height="116%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.1"/>
+            </filter>
+            <marker id="msgArrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#8A8A9A"/>
+            </marker>
+          </defs>
+
+          <!-- Section Labels -->
+          <text x="80" y="30" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.05em">PUBLISHERS</text>
+          <text x="340" y="30" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.05em">BROKER</text>
+          <text x="600" y="30" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.05em">SUBSCRIBERS</text>
+
+          <!-- Publisher 1: Temp Sensor -->
+          <g filter="url(#pubsubShadow)">
+            <rect x="20" y="55" width="120" height="60" rx="10" fill="url(#pubGrad)"/>
+            <text x="80" y="80" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="11" font-weight="600">Temp Sensor</text>
+            <text x="80" y="100" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Inter, sans-serif" font-size="9">Publisher</text>
+          </g>
+
+          <!-- Publisher 2: Humidity Sensor -->
+          <g filter="url(#pubsubShadow)">
+            <rect x="20" y="140" width="120" height="60" rx="10" fill="url(#pubGrad)"/>
+            <text x="80" y="165" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="11" font-weight="600">Humidity Sensor</text>
+            <text x="80" y="185" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Inter, sans-serif" font-size="9">Publisher</text>
+          </g>
+
+          <!-- Publisher 3: Motion Sensor -->
+          <g filter="url(#pubsubShadow)">
+            <rect x="20" y="225" width="120" height="60" rx="10" fill="url(#pubGrad)"/>
+            <text x="80" y="250" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="11" font-weight="600">Motion Sensor</text>
+            <text x="80" y="270" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Inter, sans-serif" font-size="9">Publisher</text>
+          </g>
+
+          <!-- Publisher m label -->
+          <text x="80" y="315" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="10" font-style="italic">m publishers</text>
+
+          <!-- Broker -->
+          <g filter="url(#pubsubShadow)">
+            <rect x="265" y="95" width="150" height="170" rx="14" fill="url(#brokerGrad)"/>
+            <text x="340" y="130" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="14" font-weight="700">Broker</text>
+            <text x="340" y="150" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="Inter, sans-serif" font-size="10">(Server)</text>
+            <line x1="285" y1="164" x2="395" y2="164" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+            <text x="340" y="184" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Inter, sans-serif" font-size="9">Topic Routing</text>
+            <text x="340" y="200" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Inter, sans-serif" font-size="9">Message Queuing</text>
+            <text x="340" y="216" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Inter, sans-serif" font-size="9">Subscription Mgmt</text>
+            <text x="340" y="245" text-anchor="middle" fill="rgba(255,255,255,0.6)" font-family="Inter, sans-serif" font-size="8">e.g. Mosquitto</text>
+          </g>
+
+          <!-- Subscriber 1: Dashboard -->
+          <g filter="url(#pubsubShadow)">
+            <rect x="540" y="55" width="120" height="60" rx="10" fill="url(#subGrad)"/>
+            <text x="600" y="80" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="11" font-weight="600">Dashboard</text>
+            <text x="600" y="100" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Inter, sans-serif" font-size="9">Subscriber</text>
+          </g>
+
+          <!-- Subscriber 2: Data Logger -->
+          <g filter="url(#pubsubShadow)">
+            <rect x="540" y="140" width="120" height="60" rx="10" fill="url(#subGrad)"/>
+            <text x="600" y="165" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="11" font-weight="600">Data Logger</text>
+            <text x="600" y="185" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Inter, sans-serif" font-size="9">Subscriber</text>
+          </g>
+
+          <!-- Subscriber 3: Alert System -->
+          <g filter="url(#pubsubShadow)">
+            <rect x="540" y="225" width="120" height="60" rx="10" fill="url(#subGrad)"/>
+            <text x="600" y="250" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="11" font-weight="600">Alert System</text>
+            <text x="600" y="270" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Inter, sans-serif" font-size="9">Subscriber</text>
+          </g>
+
+          <!-- Subscriber n label -->
+          <text x="600" y="315" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="10" font-style="italic">n subscribers</text>
+
+          <!-- Arrows: Publishers -> Broker -->
+          <line x1="144" y1="85" x2="261" y2="150" stroke="#8A8A9A" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#msgArrow)"/>
+          <line x1="144" y1="170" x2="261" y2="180" stroke="#8A8A9A" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#msgArrow)"/>
+          <line x1="144" y1="255" x2="261" y2="210" stroke="#8A8A9A" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#msgArrow)"/>
+
+          <!-- Arrows: Broker -> Subscribers -->
+          <line x1="419" y1="150" x2="536" y2="85" stroke="#8A8A9A" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#msgArrow)"/>
+          <line x1="419" y1="180" x2="536" y2="170" stroke="#8A8A9A" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#msgArrow)"/>
+          <line x1="419" y1="210" x2="536" y2="255" stroke="#8A8A9A" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#msgArrow)"/>
+
+          <!-- Bottom annotation -->
+          <text x="340" y="350" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="10" font-style="italic">Publishers and subscribers are fully decoupled &mdash; they communicate only through the broker</text>
+        </svg>
+        <div class="diagram-hint">Publishers and subscribers never communicate directly &mdash; the broker handles all message routing.</div>
+      </div>
+
+      <p>
+        This decoupling has profound advantages for IoT systems. Consider what happens when you add a new subscriber &mdash; say, a machine learning pipeline that wants to analyze the same temperature data that the dashboard and the logger are already consuming. In a request-response architecture, the new consumer would need to connect to every sensor and start polling. In pub/sub, you simply subscribe to the topic. The publishers are unaffected; they do not even know the new subscriber exists. Similarly, you can add new publishers (more sensors, different types of sensors) without modifying any of the existing subscribers. The system scales in both directions because the broker absorbs all the complexity of routing messages between <em>m</em> publishers and <em>n</em> subscribers.
+      </p>
+
+      <p>
+        There is another critical difference between pub/sub and request-response: pub/sub is inherently <strong>event-driven</strong>. In the HTTP model, the client decides when to ask for data. In pub/sub, the publisher decides when to send data &mdash; typically when something interesting happens or at regular intervals. Subscribers receive messages as they arrive, without needing to poll. This makes pub/sub a natural fit for IoT, where sensors generate data at their own pace and multiple downstream systems need to react to that data in real time.
+      </p>
+
+      <div class="callout callout-important">
+        <div class="callout-title">Key Insight: Decoupling</div>
+        <p>
+          The central design principle behind pub/sub is <strong>decoupling</strong>. Publishers and subscribers are decoupled in <em>space</em> (they do not need to know each other's addresses), in <em>time</em> (they do not need to be online simultaneously, if the broker queues messages), and in <em>synchronization</em> (publishing and subscribing happen asynchronously). This triple decoupling is what makes pub/sub so powerful for large-scale distributed systems.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 4: MQTT: The IoT Messaging Protocol
+           ============================================================ -->
+      <h2 id="mqtt-protocol">MQTT: The IoT Messaging Protocol</h2>
+
+      <p class="lead">
+        The publish-subscribe pattern is a design concept; <span class="key-term" data-note-id="note-mqtt">MQTT</span> (MQ Telemetry Transport) is a concrete protocol that implements it. Developed at <strong>IBM in 1999</strong> by Andy Stanford-Clark and Arlen Nipper, MQTT was designed specifically for the constraints that IoT engineers face every day: limited bandwidth, unreliable networks, and devices with minimal processing power and memory. It has since become one of the most widely used messaging protocols in the IoT world, powering everything from smart home systems to industrial monitoring networks to connected vehicles.
+      </p>
+<aside class="margin-note" id="note-mqtt">MQ Telemetry Transport &mdash; a lightweight publish-subscribe messaging protocol designed for constrained devices and unreliable networks, widely used in IoT.</aside>
+
+      <p>
+        MQTT follows the pub/sub pattern we just described, with a clear division of roles. The <strong>broker</strong> is the central server that receives all messages and distributes them to the appropriate subscribers. The most popular open-source MQTT broker is <strong>Mosquitto</strong>, maintained by the Eclipse Foundation and available at <a href="https://mosquitto.org/" target="_blank" rel="noopener">mosquitto.org</a>. Mosquitto is lightweight enough to run on a Raspberry Pi yet robust enough for production deployments. On the client side, the <strong>Eclipse Paho</strong> project provides MQTT client libraries for a wide range of programming languages, including Python, Java, JavaScript, C, C++, and Go. This breadth of language support means that virtually any device &mdash; from a microcontroller to a cloud server &mdash; can participate in an MQTT network.
+      </p>
+
+      <p>
+        MQTT uses TCP as its transport protocol and listens on <strong>port 1883</strong> by default (or port 8883 for MQTT over TLS). The protocol is remarkably lean: the smallest possible MQTT packet is just two bytes. This efficiency is intentional &mdash; in a world where a sensor might be running on a coin-cell battery and communicating over a narrow-band cellular link, every byte counts. MQTT also supports three <span class="key-term" data-note-id="note-quality-of-service">Quality of Service</span> (QoS) levels, letting you trade reliability for performance depending on your application's needs.
+      </p>
+<aside class="margin-note" id="note-quality-of-service">MQTT defines three QoS levels: 0 (at most once, fire-and-forget), 1 (at least once, with acknowledgment), and 2 (exactly once, with a four-step handshake).</aside>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createSequenceDiagram(
+            [{ label: 'Publisher' }, { label: 'Broker' }, { label: 'Subscriber' }],
+            [
+              { from: 0, to: 1, label: 'PUBLISH (QoS 0)' },
+              { from: 1, to: 2, label: 'PUBLISH' },
+              { from: 0, to: 1, label: 'PUBLISH (QoS 1)' },
+              { from: 1, to: 0, label: 'PUBACK' },
+              { from: 1, to: 2, label: 'PUBLISH' },
+              { from: 2, to: 1, label: 'PUBACK' },
+              { from: 0, to: 1, label: 'PUBLISH (QoS 2)' },
+              { from: 1, to: 0, label: 'PUBREC' },
+              { from: 0, to: 1, label: 'PUBREL' },
+              { from: 1, to: 0, label: 'PUBCOMP' }
+            ],
+            { title: 'MQTT QoS Level Handshakes' }
+          );
+        </script>
+        <figcaption>Figure 7.1 — MQTT QoS levels: QoS 0 (fire-and-forget), QoS 1 (at-least-once with PUBACK), QoS 2 (exactly-once with 4-step handshake).</figcaption>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">You're building a fire alarm system where every alert must be delivered exactly once, with no duplicates. Which MQTT QoS level should you use?</p>
+        <ul class="quiz-options">
+          <li>QoS 0 — fire-and-forget for fastest delivery</li>
+          <li>QoS 1 — at-least-once delivery is sufficient</li>
+          <li data-correct>QoS 2 — exactly-once delivery prevents duplicate alarms</li>
+          <li>QoS 3 — guaranteed priority delivery</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>QoS 2</strong> guarantees exactly-once delivery through a four-step handshake (PUBLISH → PUBREC → PUBREL → PUBCOMP). For a fire alarm, QoS 0 might lose the alert, and QoS 1 might trigger duplicate alarms. QoS 2 ensures exactly one delivery. Note: QoS 3 does not exist in MQTT.</p>
+        </div>
+      </details>
+
+      <h3 id="mqtt-topics">Topics and Wildcards</h3>
+
+      <p>
+        Every MQTT message is tagged with a <strong>topic</strong> &mdash; a hierarchical string that describes what the message is about. Topics use forward slashes as level separators, creating a natural tree structure that mirrors the organization of physical devices and locations. For example, a smart home might use topics like:
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">MQTT Topics</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>myhome/groundfloor/livingroom/temperature
+myhome/groundfloor/livingroom/humidity
+myhome/groundfloor/kitchen/temperature
+myhome/firstfloor/bedroom/temperature
+myhome/firstfloor/bedroom/light</code></pre>
+      </div>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTreeDiagram({
+            label: 'home',
+            color: 'var(--accent-cardinal)',
+            children: [
+              { label: 'living-room', color: 'var(--accent-teal)', children: [
+                { label: 'temperature', color: 'var(--accent-gold)' },
+                { label: 'humidity', color: 'var(--accent-gold)' }
+              ]},
+              { label: 'kitchen', color: 'var(--accent-teal)', children: [
+                { label: 'temperature', color: 'var(--accent-gold)' },
+                { label: 'smoke', color: 'var(--accent-gold)' }
+              ]},
+              { label: 'garage', color: 'var(--accent-teal)', children: [
+                { label: 'motion', color: 'var(--accent-gold)' },
+                { label: 'door', color: 'var(--accent-gold)' }
+              ]}
+            ]
+          }, { title: 'MQTT Topic Hierarchy', nodeWidth: 110 });
+        </script>
+        <figcaption>Figure 7.2 — MQTT topic hierarchy. Subscribe to home/+/temperature for all temperature readings, or home/# for everything.</figcaption>
+      </div>
+
+      <p>
+        This hierarchical structure is not just cosmetic &mdash; it enables powerful subscription patterns through <strong>wildcards</strong>. The <code>#</code> wildcard matches any number of levels in the topic hierarchy, effectively subscribing to an entire subtree. For example, subscribing to <code>myhome/groundfloor/#</code> would match all topics under <code>myhome/groundfloor/</code>, including <code>myhome/groundfloor/livingroom/temperature</code>, <code>myhome/groundfloor/kitchen/temperature</code>, and any other topics at any depth below <code>myhome/groundfloor/</code>. The <code>+</code> wildcard matches exactly one level, so <code>myhome/+/+/temperature</code> would match all temperature readings from any room on any floor, but would not match humidity or light readings.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Understanding MQTT Topic Hierarchies</div>
+        <p>
+          Topic design is one of the most important decisions you will make when building an MQTT-based IoT system. A well-designed topic hierarchy makes it easy to subscribe to exactly the data you need, and there are several conventions worth internalizing early.
+        </p>
+        <p>
+          Topics are <strong>case-sensitive</strong>, so <code>Temperature</code> and <code>temperature</code> are entirely different topics &mdash; a common source of subtle bugs. A leading forward slash creates a distinct top-level namespace, meaning <code>/myhome</code> and <code>myhome</code> are treated as different topic trees; most applications omit the leading slash to keep things clean. When using wildcards, keep in mind that the <code>#</code> wildcard must appear as the <strong>last character</strong> in a subscription filter: <code>temp/test/#</code> is valid, but <code>temp/#/test</code> is not. Finally, subscribing to <code>#</code> alone will deliver <em>every</em> message on the broker to your client. This is invaluable for debugging during development, but it would be overwhelming and insecure to do in a production environment.
+        </p>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Subscription Pattern</th>
+              <th>Matches</th>
+              <th>Does Not Match</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>myhome/groundfloor/#</code></td>
+              <td><code>myhome/groundfloor/livingroom/temperature</code>, <code>myhome/groundfloor/kitchen/humidity</code></td>
+              <td><code>myhome/firstfloor/bedroom/temperature</code></td>
+            </tr>
+            <tr>
+              <td><code>myhome/+/+/temperature</code></td>
+              <td><code>myhome/groundfloor/livingroom/temperature</code>, <code>myhome/firstfloor/bedroom/temperature</code></td>
+              <td><code>myhome/groundfloor/livingroom/humidity</code></td>
+            </tr>
+            <tr>
+              <td><code>temp/test/#</code></td>
+              <td><code>temp/test/a</code>, <code>temp/test/a/b/c</code>, <code>temp/test</code></td>
+              <td><code>temp/production/a</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">A sensor publishes to <code>home/kitchen/temperature</code>. Which subscription pattern would receive this message?</p>
+        <ul class="quiz-options">
+          <li><code>home/kitchen</code></li>
+          <li data-correct><code>home/+/temperature</code></li>
+          <li><code>home/temperature</code></li>
+          <li><code>+/kitchen</code></li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><code>home/+/temperature</code> matches because <code>+</code> is a single-level wildcard that matches exactly one topic level. It matches "kitchen" (or any other room). <code>home/kitchen</code> alone doesn't match because it's missing the /temperature level. <code>#</code> would also work as a multi-level wildcard (e.g., <code>home/#</code>).</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 5: MQTT in Python
+           ============================================================ -->
+      <h2 id="mqtt-python">MQTT in Python</h2>
+
+      <p class="lead">
+        One of the reasons MQTT has become so popular in the IoT community is how simple it is to get started. The <strong>Eclipse Paho</strong> Python library provides both high-level convenience functions for quick prototyping and a full-featured client class for production applications. Let us look at the simplest possible examples: publishing a single message and subscribing to receive one.
+      </p>
+
+      <p>
+        To publish a message, you need three pieces of information: the <strong>topic</strong> you want to publish to, the <strong>message payload</strong> (the data itself), and the <strong>hostname</strong> of the MQTT broker. The <code>paho.mqtt.publish</code> module provides a <code>single()</code> function that handles connecting to the broker, publishing the message, and disconnecting &mdash; all in one line. The Mosquitto project maintains a public test broker at <code>test.mosquitto.org</code> that anyone can use for experimentation, which makes it trivial to test your MQTT code without setting up your own broker.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Publish</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import paho.mqtt.publish as publish
+
+# Publish a single message to the "ee250" topic
+# Broker: test.mosquitto.org (default port: 1883)
+publish.single("ee250", "Hello IoT", hostname="test.mosquitto.org")</code></pre>
+      </div>
+
+      <p>
+        On the receiving side, the <code>paho.mqtt.subscribe</code> module provides a matching <code>simple()</code> function that connects to the broker, subscribes to a topic, waits for a single message, and returns it. The returned message object has <code>.topic</code> and <code>.payload</code> attributes that give you exactly the information the publisher sent. Note that the payload is returned as a <strong>bytes</strong> object in Python, so you may need to decode it (e.g., <code>m.payload.decode()</code>) if you want to work with it as a string.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Subscribe</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import paho.mqtt.subscribe as subscribe
+
+# Subscribe to the "ee250" topic and wait for one message
+# Broker: test.mosquitto.org (default port: 1883)
+m = subscribe.simple("ee250", hostname="test.mosquitto.org")
+print("Topic: ", m.topic)
+print("Payload: ", m.payload.decode())</code></pre>
+      </div>
+
+      <p>
+        Try this yourself: open two terminal windows. In one, run the subscriber script &mdash; it will block, waiting for a message. In the other, run the publisher. The subscriber will immediately print the received message and exit. What just happened is remarkable when you think about it: two programs, potentially running on different computers anywhere on the Internet, communicated through a broker hosted by the Mosquitto project, using just three lines of code each. The topic <code>"ee250"</code> acted as the rendezvous point, and the broker at <code>test.mosquitto.org</code> on port <code>1883</code> handled all the connection management, message routing, and delivery.
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Running MQTT</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">Terminal 1 $ </span><span class="command">python3 mqtt_subscribe.py</span></div>
+          <div class="output">&lt;waiting for message...&gt;</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">Terminal 2 $ </span><span class="command">python3 mqtt_publish.py</span></div>
+          <div>&nbsp;</div>
+          <div class="output">&mdash; Back in Terminal 1 &mdash;</div>
+          <div><span class="highlight">Topic:  ee250</span></div>
+          <div><span class="highlight">Payload:  Hello IoT</span></div>
+        </div>
+      </div>
+
+      <p>
+        For more sophisticated applications, the Paho library provides a full <code>Client</code> class that supports persistent connections, automatic reconnection, callback-based message handling, and all three QoS levels. You can set up a client that stays connected to the broker, subscribes to multiple topics, and invokes different callback functions depending on the topic of each incoming message &mdash; perfect for building an IoT gateway that routes sensor data to various processing pipelines. But the <code>single()</code> and <code>simple()</code> functions are where most people start, and for many prototyping and educational scenarios, they are all you need.
+      </p>
+
+      <div class="callout callout-warning">
+        <div class="callout-title">A Note on Public Brokers</div>
+        <p>
+          The <code>test.mosquitto.org</code> broker is a shared, public resource &mdash; anyone in the world can publish and subscribe to any topic. This makes it convenient for testing but unsuitable for production or sensitive data. In a real deployment, you would run your own Mosquitto broker (a single <code>apt install mosquitto</code> on a Linux machine) or use a managed MQTT service. Never send private or security-critical data over a public broker.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 6: I3: An IoT Marketplace
+           ============================================================ -->
+      <h2 id="i3-marketplace">I3: An IoT Marketplace for Smart Cities</h2>
+
+      <p class="lead">
+        The pub/sub pattern and MQTT give us a powerful way to connect IoT producers and consumers. But the real-world IoT landscape faces a deeper problem: <strong>fragmentation</strong>. In what we might call "IoT 1.0," every application built its own vertical stack &mdash; its own sensors, its own gateway, its own cloud backend, its own dashboard. A smart parking company installs one set of sensors. A pollution monitoring nonprofit installs another. A traffic management agency deploys a third. Each system is a silo: the data is locked inside proprietary platforms, inaccessible to anyone outside the organization that deployed it. This leads to vendor lock-in, duplicated infrastructure, and enormous missed opportunities.
+      </p>
+
+      <p>
+        What if, instead of every application building its own data pipeline from scratch, there were a marketplace where IoT data could be shared? Device owners could offer their data streams, and application developers could discover and subscribe to the data they need, all through a common platform. This is the vision behind the <span class="key-term" data-note-id="note-i3-consortium">I3 Consortium</span> (Intelligent IoT Integrator), a public-private partnership launched in <strong>November 2017</strong>. Founded at USC, I3 set out to build an open-source IoT data marketplace that would break down the silos and make IoT data a shared urban resource.
+      </p>
+<aside class="margin-note" id="note-i3-consortium">The Intelligent IoT Integrator (I3) consortium, a public-private partnership launched in November 2017 to create an open-source IoT data marketplace for smart cities.</aside>
+
+      <p>
+        The I3 architecture introduces a concept analogous to the Internet's "narrow waist." Just as IP serves as a universal protocol that sits between diverse physical networks below and diverse applications above, I3 envisions a <strong>narrow waist for IoT</strong> at the data layer. Below this layer, any device using any communication protocol can publish its data. Above this layer, any application can subscribe to that data. The marketplace handles authentication, data parsing, billing, and routing. The result is <strong>interoperability</strong>: apps and devices are no longer siloed, IoT data can be accessed by any authorized application as needed, and device owners retain control over how their data is disseminated.
+      </p>
+
+      <p>
+        The I3 platform architecture has several key components. <strong>Sellers</strong> (device owners and data providers) publish their data streams to the platform, describing what they offer and setting access terms. <strong>Buyers</strong> (application developers and researchers) discover data streams through a marketplace interface and subscribe to the ones they need. Between them sits the I3 infrastructure: a <strong>marketplace</strong> for discovery and transactions, an <strong>MQTT broker</strong> for real-time data delivery, <strong>authentication and authorization</strong> services for access control, a <strong>data parser</strong> that normalizes data from heterogeneous sources, and <strong>databases</strong> for persistent storage and historical queries.
+      </p>
+
+      <blockquote>
+        Imagine a city where every sensor &mdash; traffic cameras, air quality monitors, parking sensors, weather stations &mdash; contributes to a shared data commons. A startup could build a smog-avoidance routing app by combining air quality and traffic data that already exist. A researcher could study urban heat islands using temperature readings from thousands of existing sensors, without deploying a single new device.
+        <cite>&mdash; The I3 vision for smart cities</cite>
+      </blockquote>
+
+      <p>
+        One compelling real-world application that emerged from the I3 ecosystem is <strong>FindMeASpot</strong>, a system for real-time parking availability in Los Angeles. By subscribing to data streams from embedded parking sensors deployed across the city, FindMeASpot could guide drivers to available parking spaces in real time, reducing the time spent circling blocks, cutting fuel consumption, and easing traffic congestion. The application did not need to deploy its own sensors &mdash; it simply subscribed to existing data streams through the I3 marketplace, demonstrating the power of a shared IoT data infrastructure.
+      </p>
+
+      <div class="callout callout-history">
+        <div class="callout-title">From Lab to Startup</div>
+        <p>
+          The I3 project illustrates a pattern common in IoT research: ideas born in university labs that grow into real-world systems. Founded at USC's Autonomous Networks Research Group, I3 grew from a research prototype into a consortium involving city agencies, technology companies, and academic institutions, and eventually into a commercial entity. The technical challenge &mdash; building a scalable, secure, interoperable IoT data marketplace &mdash; drew on every layer of the stack we have studied in this course: networking, pub/sub messaging, web services, security, and data management.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 7: Looking Ahead
+           ============================================================ -->
+      <h2 id="looking-ahead">Looking Ahead</h2>
+
+      <p class="lead">
+        With this chapter, we have completed our exploration of the networking and communication layers of IoT. Starting from the fundamentals of how the Internet works, we progressed through socket programming, web services and APIs, and now the publish-subscribe pattern and MQTT. You now have a comprehensive toolkit for building the software that lets IoT devices communicate: HTTP for request-response interactions, REST for structured APIs, CoAP for constrained devices, and MQTT for event-driven, scalable data distribution.
+      </p>
+
+      <p>
+        But all of the communication we have studied so far has assumed that data can travel between devices. We have treated the network as something that simply exists &mdash; plug in a cable or connect to Wi-Fi, and packets flow. In the next part of this course, we turn our attention to the question that makes IoT fundamentally different from traditional distributed systems: <strong>how do signals actually travel through the air?</strong> Wireless communication is what makes the "Internet of Things" possible &mdash; you cannot run an Ethernet cable to a soil moisture sensor in a field or a temperature monitor on a delivery truck. Understanding the physical layer, radio frequency propagation, modulation schemes, and medium access control will give you insight into the capabilities and limitations of the wireless links that underpin every IoT deployment.
+      </p>
+
+      <p>
+        The transition from software protocols to physical signals is a shift in perspective, but the systems thinking we have developed &mdash; layered architectures, separation of concerns, the interplay between producers and consumers &mdash; will serve you well. The patterns are the same; only the medium changes.
+      </p>
+
+      <!-- Chapter Navigation -->
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Explain the advantages of pub/sub over request-response for IoT data streams</li>
+          <li>Set up a Mosquitto MQTT broker and test it with command-line tools</li>
+          <li>Write Python programs that publish sensor data and subscribe to topics using <code>paho-mqtt</code></li>
+          <li>Choose the appropriate QoS level based on reliability requirements</li>
+          <li>Design a topic namespace (e.g., <code>building/floor/room/sensor</code>) using wildcards (<code>+</code> and <code>#</code>)</li>
+        </ul>
+      </div>
+
+      <nav class="chapter-nav">
+        <a href="ch6-web-services-and-apis.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous Chapter</span>
+          <span class="chapter-nav-title">Web Services &amp; APIs</span>
+        </a>
+        <a href="ch8-physical-layer.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">The Physical Layer</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

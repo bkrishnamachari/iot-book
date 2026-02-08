@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 9: Medium Access &amp; Wireless Protocols - The Internet of Things</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#the-shared-medium-problem">The Shared Medium Problem</a></li>
+        <li><a href="#contention-vs-scheduling">Contention vs. Scheduling</a></li>
+        <li><a href="#aloha-and-statistical-multiplexing">ALOHA &amp; Statistical Multiplexing</a></li>
+        <li><a href="#slotted-aloha-throughput" class="toc-h3">Slotted ALOHA Throughput</a></li>
+        <li><a href="#csma-and-collision-avoidance">CSMA &amp; Collision Avoidance</a></li>
+        <li><a href="#scheduled-access-protocols">Scheduled Access Protocols</a></li>
+        <li><a href="#network-performance-metrics">Network Performance Metrics</a></li>
+        <li><a href="#wireless-protocols-for-iot">Wireless Protocols for IoT</a></li>
+        <li><a href="#cellular-networks">Cellular Networks</a></li>
+        <li><a href="#routing-in-multihop-networks">Routing in Multihop Networks</a></li>
+        <li><a href="#looking-ahead">Looking Ahead</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 9</span>
+        <h1>Medium Access &amp; Wireless Protocols</h1>
+        <p class="chapter-subtitle">How devices share the airwaves without stepping on each other: from the elegant randomness of ALOHA to the precision of TDMA, and the wireless standards that make IoT possible.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 10&ndash;11</span>
+          <span>~22 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 8 (physical layer fundamentals, modulation, signal propagation).</em></p>
+        <ul>
+          <li>Explain the shared medium access problem and why collisions occur in wireless networks</li>
+          <li>Compare contention-based (ALOHA, CSMA/CA) and scheduled (TDMA, FDMA, CDMA) MAC protocols</li>
+          <li>Analyze the throughput of ALOHA and Slotted ALOHA systems</li>
+          <li>Describe the CSMA/CA protocol and its role in WiFi and Zigbee networks</li>
+          <li>Compare IoT wireless protocols: IEEE 802.15.4/Zigbee, BLE, WiFi, and LoRa</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: The Shared Medium Problem
+           ============================================================ -->
+      <h2 id="the-shared-medium-problem">The Shared Medium Problem</h2>
+
+      <p class="lead">
+        Imagine a crowded room where everyone is trying to speak at once. The air &mdash; the shared medium that carries sound waves &mdash; can only faithfully transmit one voice at a time to a given listener. If two people talk simultaneously, their words overlap into an unintelligible jumble. The listener hears noise, not meaning. This is precisely the challenge that confronts every wireless network on Earth: the radio spectrum is a shared medium, and when multiple transmitters send signals at the same time and on the same frequency, the result is a <span class="key-term" data-note-id="note-collision">collision</span> &mdash; a garbled mess that no receiver can decode.
+      </p>
+<aside class="margin-note" id="note-collision">A collision occurs when two or more transmitters send data simultaneously on the same frequency channel, causing their signals to interfere and rendering both unreadable at the receiver.</aside>
+
+      <p>
+        In the previous chapter, we explored how information is encoded onto electromagnetic waves through modulation and how it propagates through the physical layer. But we assumed, for simplicity, that only one device was transmitting at a time. In reality, an IoT deployment might have hundreds or thousands of devices &mdash; temperature sensors, motion detectors, smart meters, wearable health monitors &mdash; all needing to share the same wireless channel. Unlike wired networks where you can add more cables to serve more devices, wireless bandwidth is a finite, shared resource. The electromagnetic spectrum is allocated by government regulators, and the unlicensed bands that most IoT protocols operate in (2.4 GHz, 915 MHz, 868 MHz) are shared with millions of other devices around the world. The question that defines this chapter is deceptively simple: <em>how do we decide who gets to transmit, and when?</em>
+      </p>
+
+      <p>
+        The answer to that question is the domain of <span class="key-term" data-note-id="note-mac">Medium Access Control</span> (MAC) protocols. Sitting at the link layer of the network stack, MAC protocols are the traffic cops of wireless communication. They coordinate access to the shared medium so that devices can transmit their data with minimal interference, maximizing the useful throughput of the channel while keeping delays tolerable. The design of a good MAC protocol is one of the most elegant balancing acts in all of networking, and the solutions range from rigidly scheduled time slots to beautifully chaotic randomized transmissions.
+      </p>
+<aside class="margin-note" id="note-mac">Medium Access Control &mdash; the sublayer of the data link layer responsible for coordinating how multiple devices share access to a common communication channel.</aside>
+
+      <p>
+        Every device on a network has a unique identifier at the link layer called a <strong>MAC address</strong> &mdash; a 48-bit number typically displayed as six pairs of hexadecimal digits separated by colons (e.g., <code>a4:83:e7:2f:5b:01</code>). Unlike IP addresses, which are assigned by network administrators and can change, MAC addresses are burned into the hardware by the manufacturer. They serve as the "name tag" that lets devices on the same local link distinguish one another. You can inspect the MAC addresses of your own machine's network interfaces with a simple command.
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Viewing MAC Addresses</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">ip link show</span></div>
+          <div class="output">1: lo: &lt;LOOPBACK,UP&gt; mtu 65536</div>
+          <div class="output">    link/loopback 00:00:00:00:00:00</div>
+          <div class="output">2: eth0: &lt;BROADCAST,MULTICAST,UP&gt; mtu 1500</div>
+          <div class="output">    link/ether <span class="highlight">a4:83:e7:2f:5b:01</span> brd ff:ff:ff:ff:ff:ff</div>
+          <div class="output">3: wlan0: &lt;BROADCAST,MULTICAST,UP&gt; mtu 1500</div>
+          <div class="output">    link/ether <span class="highlight">dc:a6:32:7e:91:f3</span> brd ff:ff:ff:ff:ff:ff</div>
+        </div>
+      </div>
+
+      <p>
+        Notice the <code>brd ff:ff:ff:ff:ff:ff</code> at the end of each interface line. This is the <strong>broadcast MAC address</strong> &mdash; a special reserved address where every bit is set to 1. When a frame is sent to <code>FF:FF:FF:FF:FF:FF</code>, <em>every</em> device on the local network processes it, regardless of its own MAC address. Broadcast frames are essential for protocols like ARP (which maps IP addresses to MAC addresses) and DHCP (which assigns IP addresses to new devices joining the network).
+      </p>
+
+      <!-- ============================================================
+           Section 2: Contention vs. Scheduling
+           ============================================================ -->
+      <h2 id="contention-vs-scheduling">Contention vs. Scheduling</h2>
+
+      <p class="lead">
+        There are fundamentally two philosophies for managing access to a shared medium, and understanding the tradeoff between them is the key insight of this chapter. You can either <em>schedule</em> access in advance, guaranteeing that no two devices ever transmit at the same time, or you can let devices <em>contend</em> for the channel, transmitting when they choose and dealing with collisions when they happen. Each approach has deep strengths and weaknesses, and real-world protocols often blend elements of both.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            {
+              title: 'Contention (Random)',
+              items: [
+                'Decentralized control',
+                'No coordinator needed',
+                'Low overhead when traffic is light',
+                'Collisions waste bandwidth',
+                'Throughput degrades under load',
+                'Examples: ALOHA, CSMA/CA'
+              ]
+            },
+            {
+              title: 'Scheduled (Coordinated)',
+              items: [
+                'Centralized control',
+                'Requires a coordinator',
+                'Guaranteed collision-free slots',
+                'Overhead from scheduling',
+                'Wastes slots when devices are idle',
+                'Examples: TDMA, FDMA, CDMA'
+              ]
+            },
+            { title: 'Two Philosophies of Medium Access' }
+          );
+        </script>
+        <figcaption>Figure 9.1 &mdash; Contention-based protocols let devices compete for the channel; scheduled protocols assign resources in advance. The best choice depends on traffic patterns and network size.</figcaption>
+      </div>
+
+      <p>
+        <strong>Scheduled access</strong> protocols work like a train timetable. A central coordinator assigns each device a specific slot &mdash; a window of time, a frequency band, or a code &mdash; during which it alone may transmit. Because every device knows its assigned slot, collisions are impossible by design. The price you pay is overhead: the coordinator must communicate the schedule, devices must wait for their slot even if they have urgent data, and empty slots go to waste when a device has nothing to send. Scheduled protocols shine in scenarios with steady, predictable traffic and a natural central authority &mdash; a base station in a cellular network, for example.
+      </p>
+
+      <p>
+        <strong>Randomized access</strong> (also called contention-based) protocols take the opposite approach. There is no central coordinator and no predetermined schedule. Each device simply transmits when it has data to send, using some form of randomization to reduce the probability of collisions. When collisions do occur, the affected devices wait a random amount of time and try again. This sounds chaotic, and it is &mdash; but it works remarkably well when traffic is bursty and unpredictable, which is exactly the pattern in most IoT networks. A sensor that takes a reading once every thirty seconds does not need a permanently reserved time slot; it needs a protocol that lets it grab the channel briefly and release it.
+      </p>
+
+      <p>
+        The tradeoff between these two philosophies is not merely theoretical &mdash; it shapes the design of every wireless protocol you will encounter. IEEE 802.15.4, the standard underlying Zigbee, supports <em>both</em> approaches: devices can contend for the channel using CSMA/CA during a contention access period, or they can use dedicated time slots assigned by the coordinator during a contention-free period. Wi-Fi is almost entirely contention-based. Cellular networks are almost entirely scheduled. Understanding why each protocol made the choice it did requires understanding the traffic patterns, device populations, and latency requirements it was designed for.
+      </p>
+
+      <!-- ============================================================
+           Section 3: ALOHA & Statistical Multiplexing
+           ============================================================ -->
+      <h2 id="aloha-and-statistical-multiplexing">ALOHA &amp; Statistical Multiplexing</h2>
+
+      <p class="lead">
+        The story of randomized access begins in Hawaii. In the early 1970s, <strong>Norman Abramson</strong> at the University of Hawaii faced a practical problem: he needed to connect computer terminals on the outer islands to a central computer on Oahu, but laying cables across the Pacific Ocean floor was prohibitively expensive. His solution was to use radio &mdash; and the protocol he invented to manage access to the shared radio channel became known as <strong>ALOHA</strong>. It was, in its original form, breathtakingly simple: when a device has a packet to send, it sends it. That is the entire protocol.
+      </p>
+
+      <p>
+        The genius of ALOHA lies not in its simplicity but in the insight behind it. Abramson recognized that if devices transmit <em>infrequently</em> and at <em>random</em> times, the probability of any two transmissions overlapping is low. Most of the time, a device will transmit and its packet will arrive at the receiver intact. Occasionally, two devices will happen to transmit at the same time, their packets will collide and be lost, and both devices will need to retransmit. But as long as the overall traffic load is modest, the waste from collisions is more than offset by the simplicity of needing no coordination at all.
+      </p>
+
+      <p>
+        This idea is a form of <span class="key-term" data-note-id="note-statistical-multiplexing">statistical multiplexing</span>. Think of a parking lot that does not assign specific spaces to specific cars. There are, say, 200 spaces for 300 employees, but because not everyone comes to work at the same time, the lot is rarely full. The system works statistically &mdash; on average, there are enough resources for everyone, even though no one has a guaranteed allocation. ALOHA applies the same logic to radio bandwidth: there is enough capacity for everyone, on average, as long as no one hogs the channel.
+      </p>
+<aside class="margin-note" id="note-statistical-multiplexing">A resource-sharing strategy where multiple users share a common pool of resources without reserved allocations, relying on the statistical likelihood that not all users will need resources simultaneously.</aside>
+
+      <p>
+        It is important to note that ALOHA does not require any centralized coordinator &mdash; devices are entirely autonomous in their transmission decisions. This decentralized nature is both its greatest strength and its fundamental limitation. The strength is resilience: there is no single point of failure, no coordinator whose crash would silence the entire network. The limitation is that without coordination, there is no way to prevent collisions &mdash; you can only minimize their probability and deal with the consequences.
+      </p>
+
+      <div class="callout callout-history">
+        <div class="callout-title">The Birth of Random Access</div>
+        <p>
+          Norman Abramson's ALOHAnet, operational by 1971, was not just a clever networking trick &mdash; it was a foundational contribution to the entire field of computer networking. Bob Metcalfe studied the ALOHA protocol during his PhD at Harvard, and his improvements to it became the basis for <strong>Ethernet</strong>, the dominant wired LAN technology for decades. Every time you plug in an Ethernet cable or connect to Wi-Fi, you are using a descendant of a protocol invented to connect Hawaiian islands by radio.
+        </p>
+      </div>
+
+      <h3 id="slotted-aloha-throughput">Slotted ALOHA Throughput</h3>
+
+      <p>
+        How efficient is ALOHA, really? To answer this, let us analyze a refined version called <strong>Slotted ALOHA</strong>, where time is divided into discrete slots and devices may only begin transmitting at the start of a slot. Consider the simplest case: two devices, each transmitting independently with probability <em>p</em> in each time slot. In any given slot, exactly three things can happen. Both devices might stay silent, which occurs with probability (1&minus;p)&sup2; &mdash; an idle slot, wasted. Exactly one device might transmit, which happens with probability 2p(1&minus;p) &mdash; a successful slot. Or both devices might transmit simultaneously, with probability p&sup2; &mdash; a collision, also wasted. The <strong>throughput</strong>, measured as the fraction of slots that carry successful transmissions, is therefore 2p(1&minus;p).
+      </p>
+
+      <p>
+        If you plot this function and take its derivative, you will find that the maximum throughput of <strong>50%</strong> occurs at p&nbsp;=&nbsp;0.5. That is, with two devices each transmitting half the time, we achieve the best possible utilization &mdash; and still half the channel goes to waste. This is a remarkable result: even in the best case, the simplest randomized protocol can only use half the available channel capacity.
+      </p>
+
+      <p>
+        When we generalize to <em>n</em> devices, each transmitting with probability p&nbsp;=&nbsp;1/n, the throughput expression becomes n&nbsp;&times;&nbsp;(1/n)&nbsp;&times;&nbsp;(1&minus;1/n)<sup>n&minus;1</sup>. As n grows large, (1&minus;1/n)<sup>n&minus;1</sup> converges to 1/e, so the maximum throughput approaches <strong>1/e&nbsp;&asymp;&nbsp;36.8%</strong>. This is the fundamental limit of Slotted ALOHA: even under optimal conditions, roughly two-thirds of the channel capacity is lost to idle slots and collisions. The original (unslotted) ALOHA, where devices can transmit at any instant rather than waiting for slot boundaries, fares even worse &mdash; its maximum throughput is only 1/(2e)&nbsp;&asymp;&nbsp;18.4%, because collisions can occur whenever two transmissions overlap even partially.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createBarChartDiagram(
+            [
+              { label: 'n = 2', value: 50, color: 'var(--accent-cardinal)' },
+              { label: 'n = 5', value: 40.9, color: 'var(--accent-teal)' },
+              { label: 'n = 10', value: 38.7, color: 'var(--accent-gold)' },
+              { label: 'n = 20', value: 37.7, color: '#7C3AED' },
+              { label: 'n = 50', value: 37.2, color: '#2563EB' },
+              { label: 'n = 100', value: 37.0, color: '#059669' },
+              { label: 'n = \u221e', value: 36.8, color: '#D97706' }
+            ],
+            { title: 'Slotted ALOHA Maximum Throughput (%)', yLabel: 'Throughput (%)', maxValue: 60 }
+          );
+        </script>
+        <figcaption>Figure 9.2 &mdash; As the number of devices grows, Slotted ALOHA's maximum throughput converges to 1/e &asymp; 36.8%. With just two devices, peak throughput is 50%.</figcaption>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">In Slotted ALOHA with 2 devices each transmitting with probability p = 0.5, what is the probability of a collision in any given time slot?</p>
+        <ul class="quiz-options">
+          <li>50%</li>
+          <li>36.8%</li>
+          <li data-correct>25%</li>
+          <li>12.5%</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">With two devices each transmitting independently with probability p = 0.5, the probability that <em>both</em> transmit in the same slot is p&sup2; = 0.5 &times; 0.5 = <strong>0.25 (25%)</strong>. The remaining probabilities are: idle = (1&minus;p)&sup2; = 25%, and successful = 2p(1&minus;p) = 50%.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 4: CSMA & Collision Avoidance
+           ============================================================ -->
+      <h2 id="csma-and-collision-avoidance">CSMA &amp; Collision Avoidance</h2>
+
+      <p class="lead">
+        ALOHA's 36.8% ceiling might seem like a harsh limitation, but notice the root cause: devices transmit <em>blindly</em>, without any awareness of whether someone else is already using the channel. It is as if everyone in a room speaks whenever they feel like it, without first checking whether someone else is already talking. The obvious improvement &mdash; <em>listen before you speak</em> &mdash; is exactly the idea behind Carrier Sense Multiple Access, or <span class="key-term" data-note-id="note-csma">CSMA</span>, invented by Leonard Kleinrock and Fouad Tobagi in 1975.
+      </p>
+<aside class="margin-note" id="note-csma">Carrier Sense Multiple Access &mdash; a protocol where devices listen to the channel before transmitting. If the channel is busy, the device defers; if idle, it transmits. The variant CSMA/CA (collision avoidance) is used in Wi-Fi and IEEE 802.15.4.</aside>
+
+      <p>
+        In CSMA, before a device transmits, it first <strong>senses the carrier</strong> &mdash; it checks whether the channel is currently in use. If the channel is idle, the device proceeds to transmit. If the channel is busy, the device backs off: it waits a random amount of time before trying again. This waiting period is managed by a <strong>countdown backoff timer</strong>. The device picks a random number, and the timer counts down only when the channel is sensed as idle. When the timer reaches zero, the device transmits. If the channel becomes busy while the timer is counting down, the countdown freezes until the channel is free again.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createStateDiagram(
+            [
+              { label: 'Idle', x: 10, y: 50, initial: true, color: 'var(--accent-teal)' },
+              { label: 'Sense', x: 40, y: 50, color: 'var(--accent-gold)' },
+              { label: 'Transmit', x: 75, y: 20, color: 'var(--accent-cardinal)' },
+              { label: 'Backoff', x: 75, y: 80, color: '#7C3AED' }
+            ],
+            [
+              { from: 0, to: 1, label: 'Packet ready' },
+              { from: 1, to: 2, label: 'Channel idle' },
+              { from: 1, to: 3, label: 'Channel busy' },
+              { from: 2, to: 0, label: 'Done / ACK' },
+              { from: 3, to: 1, label: 'Timer expires' },
+              { from: 2, to: 3, label: 'Collision' }
+            ],
+            { title: 'CSMA/CA Protocol State Machine', width: 600, height: 380 }
+          );
+        </script>
+        <figcaption>Figure 9.3 &mdash; The CSMA/CA state machine. A device with data first senses the channel. If idle, it transmits; if busy, it enters a random backoff. Collisions trigger another backoff with an increased window.</figcaption>
+      </div>
+
+      <p>
+        This simple addition of carrier sensing dramatically improves performance. Under favorable conditions &mdash; reasonably large frames and well-tuned backoff parameters &mdash; CSMA can achieve <strong>70&ndash;80% or higher channel utilization</strong>, roughly doubling the throughput of Slotted ALOHA. The improvement comes from eliminating the most avoidable collisions: those where one device starts transmitting while another is already mid-transmission. Carrier sensing catches these cases and defers the second transmission.
+      </p>
+
+      <p>
+        Collisions in CSMA are not entirely eliminated, however. They can still occur when two devices sense the channel as idle at nearly the same instant and both begin transmitting before either can detect the other's signal. CSMA/CA (collision avoidance) is the medium access mechanism used by <strong>Wi-Fi</strong> (IEEE 802.11) and <strong>IEEE 802.15.4</strong> (Zigbee/Thread).
+      </p>
+
+
+      <!-- ============================================================
+           Section 5: Scheduled Access Protocols
+           ============================================================ -->
+      <h2 id="scheduled-access-protocols">Scheduled Access Protocols</h2>
+
+      <p class="lead">
+        Randomized protocols like ALOHA and CSMA are elegant in their simplicity, but they accept collisions as a fact of life. For applications where every bit of bandwidth matters or where guaranteed latency is required, we turn to the other side of the MAC spectrum: <strong>scheduled access</strong>. Here, a central coordinator assigns each device a dedicated slice of the channel, and collisions become impossible by design.
+      </p>
+
+      <p>
+        The most intuitive form of scheduled access is <span class="key-term" data-note-id="note-tdma">TDMA</span> &mdash; Time Division Multiple Access. The channel is divided into repeating time frames, and each frame is subdivided into slots assigned to specific devices. Device A transmits in slot 1, device B in slot 2, and so on. No two devices ever transmit at the same time.
+      </p>
+<aside class="margin-note" id="note-tdma">Time Division Multiple Access &mdash; a scheduled MAC protocol where the channel is divided into time slots, each exclusively assigned to a specific device. Used in GSM cellular networks, Bluetooth, and industrial IoT protocols.</aside>
+
+      <p>
+        The coordinator can allocate slots through two main mechanisms. In <strong>polling</strong>, the coordinator periodically asks each device whether it has data to send and then assigns slots only to those that respond positively. This approach adapts well to changing traffic patterns &mdash; if a device has nothing to send, it simply declines the poll, and its slot can be reassigned. But polling imposes overhead: the poll messages and responses consume channel time that could otherwise carry data.
+      </p>
+
+      <p>
+        In <strong>reservation</strong>-based TDMA, the coordinator pre-assigns a static repeating schedule based on known network membership. For example, with four devices (A, B, C, D) and six slots per super-frame, the coordinator might assign two slots each to A and B (which generate more data) and one slot each to C and D, yielding a repeating pattern of A&ndash;B&ndash;C&ndash;D&ndash;A&ndash;B. This avoids polling overhead but requires additional mechanisms for new nodes joining or existing nodes leaving the network &mdash; the schedule must be periodically recalculated and redistributed.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">TDMA Reservation Slot Pattern</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>Super-frame: 6 slots, 4 devices (A, B, C, D)
+A gets 2 slots (high traffic), B gets 2, C gets 1, D gets 1
+
+Time &rarr;
+| A | B | C | D | A | B | A | B | C | D | A | B |
+|&lt;-- Super-frame 1 --&gt;|&lt;-- Super-frame 2 --&gt;|
+
+Slot duration = 10 ms  &rArr;  Super-frame = 60 ms
+Device A: transmits at t=0, t=40 ms (average period: 30 ms)
+Device D: transmits at t=30 ms (once per super-frame, period: 60 ms)
+
+If Device C has nothing to send, its slot is wasted &mdash; the channel
+sits idle for 10 ms. This is the cost of static reservation.</code></pre>
+      </div>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createSequenceDiagram(
+            [
+              { label: 'Coordinator' },
+              { label: 'Device A' },
+              { label: 'Device B' },
+              { label: 'Device C' }
+            ],
+            [
+              { from: 0, to: 1, label: 'Poll: data?' },
+              { from: 0, to: 2, label: 'Poll: data?' },
+              { from: 0, to: 3, label: 'Poll: data?' },
+              { from: 1, to: 0, label: 'No data', dashed: true },
+              { from: 2, to: 0, label: 'Yes, ready' },
+              { from: 3, to: 0, label: 'Yes, ready' },
+              { from: 0, to: 2, label: 'Slot 1: transmit' },
+              { from: 0, to: 3, label: 'Slot 2: transmit' },
+              { from: 2, to: 0, label: 'DATA' },
+              { from: 3, to: 0, label: 'DATA' }
+            ],
+            { title: 'TDMA with Polling' }
+          );
+        </script>
+        <figcaption>Figure 9.4 &mdash; In TDMA with polling, the coordinator queries each device, then assigns time slots only to those with data to send. Devices without data do not waste slots.</figcaption>
+      </div>
+
+      <p>
+        Beyond time, the channel can also be divided along other dimensions. <strong>FDMA</strong> (Frequency Division Multiple Access) assigns each device a separate frequency band within the overall channel. All devices transmit simultaneously, but on different frequencies, so their signals do not interfere. This is the principle behind traditional AM and FM radio broadcasting &mdash; each station occupies a different slice of the frequency spectrum. The advantage of FDMA is that there is no waiting for time slots; the disadvantage is that each device gets a narrower bandwidth, limiting its data rate.
+      </p>
+
+      <p>
+        <strong>CDMA</strong> (Code Division Multiple Access) takes a more mathematically sophisticated approach: all devices transmit at the same time on the same frequency, but each uses a unique <em>spreading code</em> that allows receivers to separate the overlapping signals. Think of it like a crowded cocktail party where everyone speaks simultaneously but in different languages &mdash; a listener who understands only French can pick out the French conversation from the noise. CDMA was the technological foundation of Qualcomm's enormously successful 2G and 3G cellular networks, and its mathematical elegance earned Qualcomm some of the most valuable patents in telecommunications history.
+      </p>
+
+      <p>
+        A particularly clever variant is <strong>FHSS-MA</strong> &mdash; Frequency Hopping Spread Spectrum Multiple Access. Each device is assigned a unique <em>hopping sequence</em> that specifies which frequency to use at each moment. The device rapidly switches between frequencies according to its sequence, and because different devices have different sequences, they rarely collide on the same frequency at the same time. This technique provides resilience against narrowband interference and eavesdropping, and it is the foundation of <strong>Bluetooth</strong> technology.
+      </p>
+
+      <p>
+        It is worth noting that these scheduled approaches can also be combined. A system might use FDMA to divide the spectrum into several channels and then use TDMA within each channel to further divide time among devices. Cellular networks routinely employ such hybrid schemes. The common thread across all scheduled protocols is the fundamental bargain: you exchange simplicity and flexibility for the guarantee that no two devices will ever step on each other's transmissions. In IoT deployments with strict reliability requirements &mdash; industrial process control, medical monitoring, or safety-critical systems &mdash; this guarantee can be worth the overhead.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTreeDiagram({
+            label: 'MAC Protocols',
+            color: 'var(--accent-cardinal)',
+            children: [
+              {
+                label: 'Scheduled',
+                color: 'var(--accent-teal)',
+                children: [
+                  { label: 'TDMA', color: '#2563EB' },
+                  { label: 'FDMA', color: '#2563EB' },
+                  { label: 'CDMA', color: '#2563EB' },
+                  { label: 'FHSS-MA', color: '#2563EB' }
+                ]
+              },
+              {
+                label: 'Randomized',
+                color: 'var(--accent-gold)',
+                children: [
+                  { label: 'ALOHA', color: '#D97706' },
+                  { label: 'CSMA/CA', color: '#D97706' },
+                  { label: 'CSMA/CA', color: '#D97706' }
+                ]
+              }
+            ]
+          }, { title: 'Taxonomy of MAC Protocols', nodeWidth: 100, hGap: 14 });
+        </script>
+        <figcaption>Figure 9.5 &mdash; The MAC protocol family tree. Scheduled protocols guarantee collision-free access; randomized protocols trade guarantees for simplicity and flexibility.</figcaption>
+      </div>
+
+      <!-- ============================================================
+           Section 6: Network Performance Metrics
+           ============================================================ -->
+      <h2 id="network-performance-metrics">Network Performance Metrics</h2>
+
+      <p class="lead">
+        Before we survey the wireless protocols that power real IoT systems, we need a vocabulary for evaluating them. When an engineer says one protocol is "better" than another, what do they mean? The answer depends on which metrics matter for the application, and there are several worth understanding.
+      </p>
+
+      <p>
+        <strong>Throughput</strong> (or data rate) measures how much useful data the network delivers per unit time, expressed in bits per second (bps) or frames per second. This is the metric most people think of first, and it captures the raw capacity of a link. But throughput alone tells an incomplete story. A protocol that delivers high throughput with unpredictable, multi-second delays would be useless for a real-time control system, even though it might be perfect for bulk data transfer. Conversely, a protocol with modest throughput but guaranteed low latency might be ideal for an industrial control loop.
+      </p>
+
+      <p>
+        <strong>Delay</strong> (or latency) measures how long it takes a packet to travel from sender to receiver. It is not a single quantity but the sum of several distinct components, each arising from a different layer of the network stack. <strong>Propagation delay</strong> is the time the signal takes to physically traverse the medium &mdash; distance divided by the speed of propagation. In a wireless network spanning a few meters, this is negligible (nanoseconds); in a satellite link, it can be hundreds of milliseconds. <strong>Transmission delay</strong> is the time required to push all the bits of a frame onto the link &mdash; the frame size divided by the link rate. A 1000-byte frame on a 250 kbps Zigbee link takes 32 milliseconds to transmit; the same frame on a 54 Mbps Wi-Fi link takes less than 0.15 milliseconds. <strong>Medium access delay</strong> accounts for the time a device spends waiting for the channel &mdash; backing off after collisions in CSMA, or waiting for its assigned slot in TDMA. Finally, <strong>routing and queuing delay</strong> accumulates at intermediate routers where packets may sit in buffers waiting for their turn to be forwarded.
+      </p>
+
+      <p>
+        A third important metric is <strong>packetization overhead</strong> &mdash; the fraction of each transmitted frame that is <em>not</em> actual payload data. Every protocol wraps your data in headers and sometimes trailers that contain addresses, error-checking codes, sequence numbers, and other control information. The overhead is calculated as:
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Formula</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>Overhead (%) = (PDU_length - Payload_length) / PDU_length x 100
+
+Example: A frame is 127 bytes total with 100 bytes of payload.
+Overhead = (127 - 100) / 127 x 100 = 21.3%</code></pre>
+      </div>
+
+      <p>
+        For IoT applications where sensor readings may be only a few bytes, packetization overhead can be significant. Sending a 4-byte temperature reading in a 127-byte frame means 96.9% of your transmitted data is overhead &mdash; a sobering reminder that protocol efficiency matters enormously for constrained devices. This is one of the reasons protocols like IEEE 802.15.4 were designed with small frame sizes in mind, and why protocols like CoAP compress headers aggressively compared to HTTP.
+      </p>
+
+      <div class="info-box">
+        <h4>Frame Structure Anatomy</h4>
+        <p>Every link-layer frame wraps its payload in a standard structure. The <strong>header</strong> contains the destination MAC address, source MAC address, a type or length field, and protocol-specific control bits (such as frame type, security flags, and sequence number). The <strong>payload</strong> carries the actual data from the layer above. The <strong>trailer</strong> contains a Frame Check Sequence (FCS) &mdash; typically a CRC (Cyclic Redundancy Check) computed over the header and payload. The receiver recomputes the CRC on arrival; if it does not match, the frame is silently discarded.</p>
+        <p>Frame sizes vary by protocol. IEEE 802.15.4 frames can be up to 127 bytes; Ethernet frames range from 64 to 1518 bytes; Wi-Fi frames can exceed 2300 bytes. Some protocols also use <strong>fixed-size frames</strong> for simplicity &mdash; for example, an <strong>ACK (acknowledgement) frame</strong> in IEEE 802.15.4 is only <strong>5 bytes</strong> (no payload, just header and FCS), making it fast to transmit and minimizing channel occupation during the acknowledgement phase.</p>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Delay Component</th>
+              <th>Formula</th>
+              <th>Network Layer</th>
+              <th>Typical IoT Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Propagation</td>
+              <td>distance / propagation speed</td>
+              <td>Physical</td>
+              <td>&lt; 1 &mu;s (indoor wireless)</td>
+            </tr>
+            <tr>
+              <td>Transmission</td>
+              <td>frame size / link rate</td>
+              <td>Link</td>
+              <td>0.5&ndash;50 ms (depending on rate)</td>
+            </tr>
+            <tr>
+              <td>Medium Access</td>
+              <td>backoff + contention wait</td>
+              <td>Link</td>
+              <td>1&ndash;100 ms (CSMA/CA)</td>
+            </tr>
+            <tr>
+              <td>Routing / Queuing</td>
+              <td>varies by congestion</td>
+              <td>Network</td>
+              <td>1&ndash;1000 ms (per hop)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        When designing an IoT system, understanding which delay component dominates helps you choose the right protocol and topology. For a soil sensor in a field sending data once per hour, medium access delay is irrelevant, but the energy cost of propagation through a long-range link matters. For a factory robot requiring real-time feedback, medium access delay must be minimized, pointing toward scheduled protocols with guaranteed time slots. For a video surveillance camera, transmission delay dominates (because frames are large), pointing toward high-throughput protocols like Wi-Fi.
+      </p>
+
+      <p>
+        It is also worth noting that these metrics interact with each other in non-obvious ways. Reducing overhead by compressing headers increases effective throughput, but the compression itself adds processing delay. Using a high-power radio extends range (reducing the need for multihop routing and its associated delays), but drains the battery faster. Increasing the number of time slots in TDMA reduces medium access delay, but each slot becomes shorter, limiting the frame size and thus the payload per transmission. The art of IoT protocol design is navigating these tradeoffs to find the sweet spot for a given application.
+      </p>
+
+      <!-- ============================================================
+           Section 7: Wireless Protocols for IoT
+           ============================================================ -->
+      <h2 id="wireless-protocols-for-iot">Wireless Protocols for IoT</h2>
+
+      <p class="lead">
+        With a firm grasp of MAC fundamentals, we can now survey the wireless protocols that form the backbone of modern IoT systems. Each protocol makes different tradeoffs between range, power consumption, data rate, and network topology &mdash; and choosing the right one for a given application is one of the most consequential decisions an IoT engineer makes.
+      </p>
+
+      <p>
+        <strong>IEEE 802.15.4</strong> is the low-power, low-rate wireless standard that underpins much of the IoT ecosystem. Operating primarily in the 2.4 GHz ISM band (with options at 868 MHz and 915 MHz for longer range), it uses OQPSK modulation with Direct Sequence Spread Spectrum (DSSS) at the physical layer and achieves a maximum data rate of 250 kbps. At the MAC layer, 802.15.4 supports CSMA/CA for contention-based access.
+      </p>
+
+      <p>
+        The frame sizes in 802.15.4 are deliberately small &mdash; a maximum of 127 bytes, compared to 1500 bytes for Ethernet and 2346 bytes for Wi-Fi. This is not a limitation but a design choice: smaller frames mean shorter transmission times, which means less energy per transmission and a lower probability of collision. For a sensor sending a 20-byte temperature and humidity reading, a 127-byte maximum frame is more than sufficient, and the radio can return to its ultra-low-power sleep state quickly. While 802.15.4 defines only the physical and MAC layers, it serves as the foundation for several higher-layer protocols that add networking and application capabilities.
+      </p>
+
+      <p>
+        <strong>Zigbee</strong> builds on IEEE 802.15.4 by adding network and application layers that support mesh networking, device discovery, and standardized device profiles for home automation and industrial control. A Zigbee network can contain up to 65,000 nodes organized in star, tree, or mesh topologies, with dedicated coordinator, router, and end-device roles. The mesh topology is particularly valuable for IoT: if one node fails, traffic automatically routes around it through alternative paths.
+      </p>
+
+      <p>
+        <strong>6LoWPAN</strong> (IPv6 over Low-Power Wireless Personal Area Networks) takes a different approach from Zigbee. Rather than defining its own network layer, 6LoWPAN provides an <em>adaptation layer</em> that enables standard IPv6 packets to be carried over 802.15.4 links. This is a significant engineering challenge because IPv6 has a minimum MTU of 1280 bytes, while 802.15.4 frames max out at 127 bytes. 6LoWPAN solves this through aggressive <strong>header compression</strong> and <strong>fragmentation</strong>, squeezing IPv6 packets into the tiny frames of 802.15.4. The payoff is enormous: 6LoWPAN devices can be addressed directly from anywhere on the IPv6 Internet, without protocol translation gateways. <strong>Thread</strong>, backed by Google and others, builds on 6LoWPAN to create a robust, self-healing mesh network designed specifically for smart home devices, with built-in security and commissioning mechanisms.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createLayerDiagram([
+            { label: 'IEEE 802.15.4 PHY', description: 'Physical layer: OQPSK, DSSS, 250 kbps', color: 'var(--accent-cardinal)' },
+            { label: 'IEEE 802.15.4 MAC', description: 'CSMA/CA, 127-byte frames', color: 'var(--accent-teal)' },
+            { label: '6LoWPAN / Zigbee NWK', description: 'Adaptation layer (6LoWPAN) or Zigbee network layer', color: 'var(--accent-gold)' },
+            { label: 'Thread / Zigbee APP / CoAP', description: 'Application protocols built on lower layers', color: '#7C3AED' }
+          ], { title: 'The 802.15.4 Protocol Family' });
+        </script>
+        <figcaption>Figure 9.6 &mdash; The 802.15.4 ecosystem. Zigbee, 6LoWPAN, and Thread all build on the same physical and MAC layers but diverge at the network and application layers.</figcaption>
+      </div>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createMatrixDiagram(
+            ['802.15.4/Zigbee', 'Bluetooth LE', 'Wi-Fi (802.11)', 'Cellular (LTE)', 'LoRa'],
+            ['Range', 'Data Rate', 'Power', 'Topology', 'IoT Use'],
+            [
+              ['10-100 m', '250 kbps', 'Very Low', 'Mesh/Star', 'Home/Industrial'],
+              ['10-30 m', '1-2 Mbps', 'Very Low', 'Star/Mesh', 'Wearables'],
+              ['50-100 m', '54-600 Mbps', 'High', 'Star (AP)', 'Cameras/Hubs'],
+              ['1-10 km', '10-100 Mbps', 'High', 'Star (BS)', 'Vehicles/Meters'],
+              ['2-15 km', '0.3-50 kbps', 'Very Low', 'Star (GW)', 'Agriculture']
+            ],
+            { title: 'Wireless Protocol Comparison for IoT', cellWidth: 100, labelWidth: 140 }
+          );
+        </script>
+        <figcaption>Figure 9.7 &mdash; No single wireless protocol dominates IoT. The right choice depends on range, power budget, data rate requirements, and network topology.</figcaption>
+      </div>
+
+      <p>
+        <strong>Bluetooth Low Energy</strong> (BLE), introduced in the Bluetooth 4.0 specification, was designed from the ground up for IoT use cases. Unlike classic Bluetooth, which was optimized for continuous audio streaming between paired devices, BLE is optimized for <em>short bursts</em> of data separated by long periods of sleep &mdash; exactly the pattern of most sensor applications. BLE uses FHSS-MA at the physical layer, hopping across 40 channels in the 2.4 GHz band, and supports both star and mesh topologies. Its power consumption is so low that devices can run for months or even years on a coin-cell battery, making it the protocol of choice for wearable health monitors, smart locks, asset trackers, and beacons. Once a connection is established, BLE supports data transfer at rates up to 2 Mbps, with the connection automatically managing frequency hopping and power control.
+      </p>
+
+      <p>
+        <strong>Wi-Fi</strong> (IEEE 802.11) is the familiar wireless networking technology in every home and office. It uses CSMA/CA at the MAC layer and supports data rates from the original 11 Mbps (802.11b) to multi-gigabit speeds in recent generations (802.11ax, also known as Wi-Fi 6). Wi-Fi's strength is its raw throughput and ubiquitous infrastructure &mdash; virtually every home and office already has a Wi-Fi access point, making it the natural choice for IoT devices that need to transfer large amounts of data: security cameras, smart displays, and voice assistants. Its weakness for IoT is power consumption: Wi-Fi radios draw significantly more current than BLE or 802.15.4, making it impractical for battery-powered sensors without careful duty cycling.
+      </p>
+
+      <p>
+        Choosing among these protocols is not a matter of finding the "best" one &mdash; it is about matching the protocol to the application's constraints. A smart watch that needs to stream heart rate data to a nearby phone calls for BLE. A warehouse full of asset-tracking tags that need to relay data through a mesh to a central gateway calls for Zigbee or Thread. A security camera that streams high-definition video needs Wi-Fi. And a fleet of delivery trucks reporting GPS coordinates from across a metropolitan area needs cellular.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">The 6LoWPAN Challenge</div>
+        <p>
+          Fitting IPv6 packets into 802.15.4 frames is like trying to ship a grand piano through a mail slot. An IPv6 header alone is 40 bytes &mdash; nearly a third of the 127-byte maximum frame size. 6LoWPAN's header compression can reduce the IPv6 header to as few as 2 bytes in the best case by exploiting the fact that many fields can be inferred from the link-layer context. Fragmentation handles the rest: large packets are split across multiple frames and reassembled at the destination. The result is full IPv6 connectivity for devices with tiny radio footprints &mdash; a remarkable feat of protocol engineering.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">You are designing a soil moisture monitoring system for a large farm. Sensors are spread across several kilometers, each sending a 10-byte reading every 15 minutes. Which wireless protocol is the best fit?</p>
+        <ul class="quiz-options">
+          <li>Wi-Fi &mdash; for its high data rate</li>
+          <li>Bluetooth Low Energy &mdash; for its low power consumption</li>
+          <li>Zigbee &mdash; for its mesh networking capability</li>
+          <li data-correct>LoRa &mdash; for its long range and ultra-low power</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>LoRa</strong> is designed for exactly this scenario: very small payloads (10 bytes), very infrequent transmissions (every 15 minutes), long range (up to 15 km), and ultra-low power consumption. Wi-Fi and BLE lack the range; Zigbee has insufficient range for multi-kilometer deployments without extensive mesh infrastructure.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 8: Looking Ahead
+           ============================================================ -->
+      <h2 id="looking-ahead">Looking Ahead</h2>
+
+      <p class="lead">
+        In this chapter, we journeyed from the fundamental problem of shared medium access through the elegant solutions that make wireless communication practical. We started with ALOHA's radical simplicity &mdash; just transmit and hope for the best &mdash; and watched the throughput ceiling rise as we added carrier sensing in CSMA/CA. We saw how scheduled protocols like TDMA eliminate collisions entirely at the cost of coordination overhead, and how the right choice between contention and scheduling depends on the traffic pattern and application requirements.
+      </p>
+
+      <p>
+        We introduced the metrics that matter &mdash; throughput, delay (in its many forms), and packetization overhead &mdash; and used them to survey the wireless protocols that IoT engineers choose from daily: IEEE 802.15.4 and its family (Zigbee, 6LoWPAN, Thread) for low-power mesh sensor networks, BLE for wearables and short-range peripherals, Wi-Fi for bandwidth-hungry devices, and LoRa for long-range, ultra-low-power applications.
+      </p>
+
+      <p>
+        The landscape we have surveyed is unified by a single underlying tension: the need to share a finite resource &mdash; the radio spectrum &mdash; among many competing users. Whether the solution is ALOHA's cheerful randomness, CSMA's polite listen-before-you-speak, TDMA's orderly scheduling, or CDMA's mathematical multiplexing, every MAC protocol is an answer to the same question: <em>who gets to transmit, and when?</em>
+      </p>
+
+      <p>
+        In the next chapter, we zoom out from the link layer to examine the two wireless technologies that dominate modern connectivity: <strong>WiFi</strong> and <strong>cellular networks</strong>. We will see how WiFi evolved from a modest 2 Mbps standard into a multi-gigabit technology, and how cellular networks solve the medium access problem at massive scale through frequency reuse and cell splitting.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Explain why shared wireless medium requires a MAC protocol to coordinate access</li>
+          <li>Calculate the maximum throughput of Pure ALOHA (1/2e) and Slotted ALOHA (1/e)</li>
+          <li>Walk through the CSMA/CA listen-before-talk algorithm with exponential backoff</li>
+          <li>Compare TDMA, FDMA, and CDMA scheduled access schemes</li>
+          <li>Select the appropriate wireless protocol for an IoT application based on range, power, data rate, and topology</li>
+        </ul>
+      </div>
+
+      <!-- Chapter Navigation -->
+      <nav class="chapter-nav">
+        <a href="ch8-physical-layer.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous Chapter</span>
+          <span class="chapter-nav-title">The Physical Layer</span>
+        </a>
+        <a href="ch10-wifi-cellular.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">WiFi &amp; Cellular Networks</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

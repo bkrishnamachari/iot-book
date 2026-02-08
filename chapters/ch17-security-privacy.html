@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 17: Security &amp; Privacy - The Internet of Things</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#why-security-matters">Why IoT Security Matters</a></li>
+        <li><a href="#cia-triad">The CIA Triad</a></li>
+        <li><a href="#symmetric-encryption">Symmetric Encryption</a></li>
+        <li><a href="#asymmetric-encryption">Asymmetric Encryption</a></li>
+        <li><a href="#hashing-and-integrity">Hashing &amp; Message Integrity</a></li>
+        <li><a href="#digital-signatures" class="toc-h3">Digital Signatures</a></li>
+        <li><a href="#tls-ssl">TLS/SSL: Securing Channels</a></li>
+        <li><a href="#authentication-authorization">Authentication &amp; Authorization</a></li>
+        <li><a href="#iot-attacks">IoT-Specific Attacks</a></li>
+        <li><a href="#privacy-in-the-age-of-sensors">Privacy in the Age of Sensors</a></li>
+        <li><a href="#the-road-ahead">The Road Ahead</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 17</span>
+        <h1>Security &amp; Privacy</h1>
+        <p class="chapter-subtitle">Encryption, authentication, and the responsibility of building connected systems that protect the people who depend on them.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 22&ndash;23</span>
+          <span>~25 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 4 (TCP/IP model), Chapter 16 (distributed systems architecture).</em></p>
+        <ul>
+          <li>Identify the unique security challenges of IoT compared to traditional computing</li>
+          <li>Explain symmetric and asymmetric encryption and describe when to use each</li>
+          <li>Describe how digital signatures and certificates establish trust and verify integrity</li>
+          <li>Explain the CIA triad (confidentiality, integrity, availability) in the context of IoT</li>
+          <li>Apply privacy engineering principles: data minimization, anonymization, and differential privacy</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: Why IoT Security Matters
+           ============================================================ -->
+      <h2 id="why-security-matters">Why IoT Security Matters More Than You Think</h2>
+
+      <p class="lead">
+        Throughout this book, we have built an increasingly sophisticated picture of the Internet of Things &mdash; from the protocols that carry data across networks, to the sensors that perceive the physical world, to the machine learning algorithms that extract meaning from raw signals. We have treated each of these layers as a set of engineering problems to be solved with ingenuity, elegance, and care. But there is one dimension of IoT engineering that, if neglected, can transform every one of those carefully built systems into a liability: <strong>security</strong>. A temperature sensor that reports accurate readings is useful. A temperature sensor that an attacker can manipulate to report false readings in a chemical plant is dangerous. A smart lock that responds to authorized commands is convenient. A smart lock that responds to <em>anyone&rsquo;s</em> commands is worse than no lock at all.
+      </p>
+
+      <p>
+        The stakes of IoT security are not hypothetical. In October 2016, the <span class="key-term" data-note-id="note-mirai-botnet">Mirai botnet</span> demonstrated what happens when millions of IoT devices ship with default credentials and no mechanism for secure updates. The Mirai malware scanned the Internet for devices &mdash; security cameras, home routers, DVRs &mdash; that were still using factory-default usernames and passwords like &ldquo;admin/admin&rdquo; or &ldquo;root/root.&rdquo; It infected hundreds of thousands of these devices and marshaled them into a massive distributed denial-of-service (DDoS) army. The resulting attacks were staggering in scale: first, they took down the website of security journalist Brian Krebs. Then they hit the French web host OVH. And on October 21, 2016, the botnet attacked Dyn, a major DNS provider, effectively taking offline large portions of the Internet &mdash; including Twitter, Netflix, Reddit, and Spotify &mdash; for millions of users across the eastern United States and beyond. The creator, Paras Jha, was a college student at Rutgers who, ironically, also ran a DDoS mitigation service. He was arrested and convicted in 2017.
+      </p>
+<aside class="margin-note" id="note-mirai-botnet">A malware strain that infected IoT devices using default credentials, forming a massive botnet used for DDoS attacks. The 2016 Dyn attack disrupted major internet services worldwide.</aside>
+
+      <p>
+        But Mirai was just one particularly dramatic example. Researchers have demonstrated attacks on internet-connected baby monitors that allowed strangers to speak to children through the device&rsquo;s speaker. Smart home devices have been used as surveillance tools by abusive partners. In 2017, a university&rsquo;s network was brought to its knees when its own smart vending machines and light bulbs were hijacked into a botnet. On the industrial side, the consequences are even more severe: attacks on <span class="key-term" data-note-id="note-scada">SCADA</span> systems &mdash; the supervisory control and data acquisition networks that manage power grids, water treatment plants, and manufacturing lines &mdash; can cause physical damage to infrastructure and endanger human lives. The Stuxnet worm, discovered in 2010, targeted Iranian nuclear centrifuges and caused them to spin at destructive speeds while reporting normal readings to operators. It was a wake-up call that cyberattacks can cross the boundary from the digital world into the physical one.
+      </p>
+<aside class="margin-note" id="note-scada">Supervisory Control and Data Acquisition &mdash; industrial control systems used to monitor and control physical infrastructure like power grids, water treatment plants, and manufacturing systems.</aside>
+
+      <p>
+        What makes IoT security uniquely challenging is the combination of constraints we have encountered throughout this book. Many IoT devices run on microcontrollers with limited processing power and memory, making it difficult to run sophisticated security software. They are often deployed in physically accessible locations &mdash; on lamp posts, in fields, in unlocked utility closets &mdash; where an attacker could physically tamper with them. They may communicate over wireless links that anyone nearby can eavesdrop on. They are frequently deployed in large numbers, making it impractical to manually update each one. And they often have lifetimes measured in years or decades, far longer than the software update cycles of smartphones or laptops. All of these constraints make IoT security harder than traditional cybersecurity &mdash; and all of them make it more important, because these devices interact with the physical world in ways that a compromised laptop does not.
+      </p>
+
+      <p>
+        The landscape of IoT threats extends even further than these high-profile incidents suggest. Researchers have shown that seemingly innocuous smart devices can leak surprising amounts of information. The traffic patterns of a smart home &mdash; even when the data itself is encrypted &mdash; can reveal when residents are home, when they sleep, and what activities they are engaged in. Smart TVs have been found to transmit viewing habits to advertisers. Voice assistants have recorded private conversations and sent them to human reviewers. Each of these incidents underscores a fundamental truth: when you connect a device to the Internet, you create a two-way channel. Data flows out as well as in, and every outgoing data stream is a potential privacy leak, while every incoming connection is a potential attack vector.
+      </p>
+
+      <div class="callout callout-warning">
+        <div class="callout-title">The Threat Is Real and Growing</div>
+        <p>
+          The number of IoT devices worldwide is projected to exceed 30 billion by 2030. Every one of those devices is a potential entry point for an attacker. The Mirai botnet exploited the simplest possible vulnerability &mdash; default passwords &mdash; and it was enough to disrupt critical internet infrastructure. As IoT systems become more deeply embedded in healthcare, transportation, energy, and public safety, the consequences of security failures will only grow more severe. Security is not an optional feature or an afterthought. It is a fundamental engineering requirement.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 2: The CIA Triad
+           ============================================================ -->
+      <h2 id="cia-triad">The CIA Triad</h2>
+
+      <p class="lead">
+        Before we can defend IoT systems, we need a framework for thinking about what &ldquo;security&rdquo; actually means. The cybersecurity community has long organized its thinking around three core principles, collectively known as the <span class="key-term" data-note-id="note-cia-triad">CIA triad</span>: <strong>Confidentiality</strong>, <strong>Integrity</strong>, and <strong>Availability</strong>. Every security threat targets one or more of these properties, and every security mechanism exists to protect one or more of them. Understanding the triad gives you a systematic way to reason about what you are trying to protect, and against whom.
+      </p>
+<aside class="margin-note" id="note-cia-triad">The three core pillars of cybersecurity: Confidentiality (only authorized access), Integrity (data has not been tampered with), and Availability (systems are accessible when needed).</aside>
+
+      <p>
+        <strong>Confidentiality</strong> means that information is accessible only to those who are authorized to see it. When a patient&rsquo;s heart-rate monitor transmits data to a hospital server, only the patient&rsquo;s care team should be able to read that data &mdash; not other patients, not random internet users, and not an attacker who happens to be in the same Wi-Fi network. Confidentiality is what encryption provides: it transforms data into an unreadable form that can only be decoded by someone with the correct key. Without confidentiality, sensitive data &mdash; medical records, industrial secrets, personal habits inferred from smart home sensors &mdash; is exposed to anyone who can intercept the communication.
+      </p>
+
+      <p>
+        <strong>Integrity</strong> means that information has not been altered or tampered with, either in transit or in storage. Imagine a sensor network monitoring the structural health of a bridge. If an attacker can modify the sensor readings as they travel across the network, they could suppress warnings about dangerous stress levels, or inject false alarms that waste emergency resources. Integrity mechanisms &mdash; such as cryptographic hashes and digital signatures &mdash; allow the recipient of a message to verify that it has not been changed since it was sent. Integrity answers the question: &ldquo;Is this data exactly what the sender transmitted, or has someone modified it along the way?&rdquo;
+      </p>
+
+      <p>
+        <strong>Availability</strong> means that systems and data are accessible when they are needed. A fire alarm that cannot report an emergency because the network has been overwhelmed by a DDoS attack has failed in the most consequential way possible. Availability is what the Mirai botnet attacked: by flooding DNS servers with traffic, it made legitimate services unreachable. For IoT systems that control physical infrastructure &mdash; power grids, traffic signals, hospital equipment &mdash; availability is not merely a convenience concern; it is a safety concern. Protecting availability means designing systems that can withstand attacks, degrade gracefully under load, and recover quickly from failures.
+      </p>
+
+      <p>
+        Beyond the core triad, security professionals often consider additional properties. <strong>Authentication</strong> verifies that an entity is who it claims to be &mdash; that the device sending sensor data is really your authorized sensor and not an imposter. <strong>Authorization</strong> controls what an authenticated entity is allowed to do &mdash; a temperature sensor might be allowed to publish readings but not to issue commands to an actuator. And <strong>non-repudiation</strong> ensures that an action cannot be denied after the fact &mdash; if a device sends a command to open a valve, there should be a cryptographic record that proves it did so. Together, these properties form the foundation upon which all the specific security mechanisms we will study in this chapter are built.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createLayerDiagram([
+            { label: 'Non-Repudiation', description: 'Preventing denial of actions taken', color: '#7C3AED' },
+            { label: 'Authorization', description: 'Controlling access rights and permissions', color: '#2563EB' },
+            { label: 'Authentication', description: 'Verifying identity of users and devices', color: '#059669' },
+            { label: 'Availability', description: 'Systems accessible when needed; resilience against DDoS', color: 'var(--accent-gold)' },
+            { label: 'Integrity', description: 'Data has not been altered or tampered with', color: 'var(--accent-teal)' },
+            { label: 'Confidentiality', description: 'Information accessible only to authorized parties', color: 'var(--accent-cardinal)' }
+          ], { title: 'Security Properties Stack' });
+        </script>
+        <figcaption>Figure 17.1 &mdash; The security properties stack. The CIA triad (bottom three layers) forms the foundation, with authentication, authorization, and non-repudiation building on top.</figcaption>
+      </div>
+
+      <!-- ============================================================
+           Section 3: Symmetric Encryption
+           ============================================================ -->
+      <h2 id="symmetric-encryption">Symmetric Encryption: One Key to Rule Them All</h2>
+
+      <p class="lead">
+        The oldest and most intuitive approach to keeping information secret is <span class="key-term" data-note-id="note-symmetric-encryption">symmetric encryption</span>: the sender and receiver share a single secret key that is used both to encrypt the data (scramble it into an unreadable form) and to decrypt it (recover the original). If Alice wants to send a confidential message to Bob, they first agree on a shared secret key. Alice uses the key to encrypt her message, producing ciphertext that looks like random noise. She sends the ciphertext over the network. Bob uses the same key to decrypt it, recovering Alice&rsquo;s original message. Anyone who intercepts the ciphertext but does not know the key cannot read the message.
+      </p>
+<aside class="margin-note" id="note-symmetric-encryption">An encryption scheme where the same secret key is used for both encryption and decryption. Fast and efficient, but requires both parties to securely share the key in advance.</aside>
+
+      <p>
+        The idea of symmetric encryption is ancient. The Caesar cipher, used by Julius Caesar to communicate with his generals, simply shifted each letter in the alphabet by a fixed number of positions. More sophisticated historical ciphers, like the <strong>Hill cipher</strong> invented by Lester S. Hill in 1929, used matrix multiplication over modular arithmetic to encrypt blocks of letters simultaneously. While these historical ciphers are now trivially breakable, they established the fundamental pattern that modern symmetric ciphers still follow: apply a mathematical transformation controlled by a key, such that knowing the key makes the transformation reversible, but not knowing it makes the output appear random.
+      </p>
+
+      <div class="info-box">
+        <h4>Worked Example: The Hill Cipher</h4>
+        <p>The Hill cipher encrypts pairs of letters using a 2&times;2 key matrix and modular arithmetic (mod 26, where A=0, B=1, &hellip;, Z=25). To encrypt the plaintext &ldquo;HI&rdquo;:</p>
+        <p><strong>Step 1:</strong> Convert letters to numbers: H=7, I=8</p>
+        <p><strong>Step 2:</strong> Multiply by the key matrix:</p>
+        <pre><code>Key K = | 3  3 |    Plaintext = | 7 |
+        | 2  5 |                | 8 |
+
+K &times; P = | 3&times;7 + 3&times;8 | = | 45 | mod 26 = | 19 | &rarr; T
+          | 2&times;7 + 5&times;8 |   | 54 |          |  2 | &rarr; C</code></pre>
+        <p><strong>Result:</strong> &ldquo;HI&rdquo; encrypts to &ldquo;TC&rdquo;. To decrypt, multiply the ciphertext by the <em>inverse</em> of the key matrix (mod 26). The Hill cipher was one of the first to encrypt multiple letters at once, foreshadowing modern block ciphers like AES.</p>
+      </div>
+
+      <p>
+        The modern standard for symmetric encryption is <strong>AES</strong> (Advanced Encryption Standard), adopted by NIST in 2001 as a replacement for the aging DES standard. AES operates on 128-bit blocks of data and supports key lengths of 128, 192, or 256 bits. It applies a series of mathematical transformations &mdash; substitution, shifting rows, mixing columns, and adding the round key &mdash; repeatedly across multiple rounds (10 rounds for AES-128, 12 for AES-192, 14 for AES-256). The result is an algorithm that is both extraordinarily fast (modern processors include hardware instructions specifically for AES) and, as far as we know, unbreakable by any known attack when used correctly. AES is used everywhere: in your HTTPS connections, in Wi-Fi (WPA2/WPA3), in encrypted hard drives, and in virtually every IoT system that implements encryption.
+      </p>
+
+      <p>
+        In practice, you should never implement AES yourself. The principle is sometimes stated as <strong>&ldquo;never roll your own crypto&rdquo;</strong> &mdash; cryptographic algorithms are deceptively complex, and subtle implementation errors can create vulnerabilities that are invisible to the programmer but exploitable by an attacker. Instead, use a well-tested library. In Python, the <code>cryptography</code> library provides the <strong>Fernet</strong> module, which wraps AES-128 in CBC (Cipher Block Chaining) mode with HMAC-SHA256 for integrity verification and PKCS#7 padding for block alignment. Fernet handles all of these details for you, providing both confidentiality and integrity in a single, easy-to-use API.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Symmetric Encryption with Fernet</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>from cryptography.fernet import Fernet
+
+# Step 1: Generate a random symmetric key
+key = Fernet.generate_key()
+print(f"Key: {key.decode()}")
+
+# Step 2: Create a Fernet cipher object with the key
+cipher = Fernet(key)
+
+# Step 3: Encrypt a message
+message = b"Temperature reading: 23.5C, Sensor ID: alpha-7"
+ciphertext = cipher.encrypt(message)
+print(f"Ciphertext: {ciphertext.decode()}")
+
+# Step 4: Decrypt the ciphertext back to the original message
+plaintext = cipher.decrypt(ciphertext)
+print(f"Decrypted: {plaintext.decode()}")
+# Output: Temperature reading: 23.5C, Sensor ID: alpha-7</code></pre>
+      </div>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createEncryptionFlowDiagram([
+            { label: 'Plaintext', type: 'data', description: 'The original message to be encrypted' },
+            { label: 'Secret Key', type: 'key', description: 'Shared secret key known to both parties' },
+            { label: 'AES Encrypt', type: 'process', description: 'AES-128-CBC encryption with PKCS#7 padding' },
+            { label: 'Ciphertext', type: 'data', description: 'Encrypted data that appears as random noise' },
+            { label: 'AES Decrypt', type: 'process', description: 'Decryption using the same shared key' },
+            { label: 'Plaintext', type: 'data', description: 'Recovered original message' }
+          ], { title: 'Symmetric Encryption Flow (AES)' });
+        </script>
+        <figcaption>Figure 17.2 &mdash; Symmetric encryption flow. The same secret key (gold diamond) is used for both encryption and decryption. Data nodes are teal, processing steps are cardinal.</figcaption>
+      </div>
+
+      <p>
+        In a real IoT deployment, you would typically save the key to a file during device provisioning and load it at runtime for encrypting sensor data. The following example shows a more complete pattern for encrypting and decrypting sensor readings, with the key stored separately from the data &mdash; a practice that models how IoT devices handle cryptographic material in production.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Saving and Loading Encryption Keys</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>from cryptography.fernet import Fernet
+
+# --- Device provisioning (run once) ---
+# Generate and save the key to a file
+key = Fernet.generate_key()
+with open("sensor_key.key", "wb") as key_file:
+    key_file.write(key)
+print("Key saved to sensor_key.key")
+
+# --- Sensor runtime (run every reading) ---
+# Load the key and encrypt a sensor reading
+with open("sensor_key.key", "rb") as key_file:
+    loaded_key = key_file.read()
+
+cipher = Fernet(loaded_key)
+reading = b'{"sensor_id": "temp-042", "value": 22.7, "unit": "C"}'
+encrypted = cipher.encrypt(reading)
+
+# Save encrypted reading to file (or transmit over network)
+with open("reading_encrypted.bin", "wb") as f:
+    f.write(encrypted)
+
+# --- Server side: decrypt the reading ---
+with open("reading_encrypted.bin", "rb") as f:
+    received = f.read()
+
+decrypted = cipher.decrypt(received)
+print(f"Decrypted reading: {decrypted.decode()}")
+# Output: {"sensor_id": "temp-042", "value": 22.7, "unit": "C"}</code></pre>
+      </div>
+
+      <p>
+        The central challenge of symmetric encryption is <strong>key distribution</strong>. If Alice and Bob need to share a secret key before they can communicate securely, how do they share that key securely in the first place? If they send it over an unencrypted channel, an eavesdropper can intercept it and decrypt all subsequent messages. If they meet in person to exchange keys, that works for two people but does not scale to millions of IoT devices communicating with cloud servers they have never physically encountered. This key distribution problem plagued cryptography for centuries &mdash; and its solution, as we will see in the next section, was one of the most profound intellectual breakthroughs of the twentieth century.
+      </p>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">Why should IoT developers use well-tested libraries like Python&rsquo;s <code>cryptography</code> module rather than implementing AES themselves?</p>
+        <ul class="quiz-options">
+          <li>AES is patented and cannot legally be reimplemented</li>
+          <li>Custom implementations are always slower than library versions</li>
+          <li data-correct>Cryptographic algorithms are complex and subtle implementation errors can create exploitable vulnerabilities</li>
+          <li>Python does not allow raw byte manipulation needed for encryption</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The principle of <strong>&ldquo;never roll your own crypto&rdquo;</strong> exists because cryptographic implementations must handle padding, initialization vectors, timing attacks, and many other subtle details correctly. A single mistake &mdash; such as using a predictable initialization vector or leaking timing information &mdash; can make the encryption completely insecure while still appearing to work correctly. Well-tested libraries have been reviewed by experts and hardened against known attack vectors.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 4: Asymmetric Encryption
+           ============================================================ -->
+      <h2 id="asymmetric-encryption">Asymmetric Encryption: Public Keys and Private Keys</h2>
+
+      <p class="lead">
+        In 1977, three researchers at MIT &mdash; Ron <strong>Rivest</strong>, Adi <strong>Shamir</strong>, and Leonard <strong>Adleman</strong> &mdash; published an algorithm that solved the key distribution problem in a way that seemed almost magical. Their algorithm, known as <span class="key-term" data-note-id="note-rsa">RSA</span>, is the foundation of <strong>asymmetric</strong> (or public-key) cryptography: instead of one shared key, each party has a <em>pair</em> of keys. The <strong>public key</strong> can be shared openly with anyone &mdash; posted on a website, included in a certificate, sent over an insecure channel. The <strong>private key</strong> must be kept secret and never shared. The mathematical relationship between the two keys is such that data encrypted with the public key can only be decrypted with the corresponding private key, and vice versa.
+      </p>
+<aside class="margin-note" id="note-rsa">Named after Rivest, Shamir, and Adleman, RSA is a public-key cryptosystem based on the difficulty of factoring large prime numbers. Its inventors received the 2002 Turing Award.</aside>
+
+      <p>
+        This seemingly simple idea has profound implications. If Bob wants to send a confidential message to Alice, he encrypts it with <em>Alice&rsquo;s public key</em>. Only Alice &mdash; who possesses the corresponding private key &mdash; can decrypt it. Bob does not need a pre-shared secret. He does not need to have met Alice in person. He simply looks up her public key (which, by design, is not a secret) and uses it to encrypt. Even if an attacker intercepts the ciphertext and knows Alice&rsquo;s public key, they cannot decrypt the message, because decryption requires the private key. The key distribution problem &mdash; the Achilles heel of symmetric encryption &mdash; simply vanishes.
+      </p>
+
+      <p>
+        The security of RSA rests on a mathematical fact: while it is easy to multiply two large prime numbers together, it is extraordinarily difficult to factor the resulting product back into its prime components. Generating an RSA key pair involves choosing two large primes (each typically 1024 bits or more), multiplying them together, and deriving the public and private keys from the result. Breaking RSA would require factoring this product &mdash; a problem for which no efficient classical algorithm exists. A 2048-bit RSA key is considered secure against all known classical attacks, though the eventual arrival of large-scale quantum computers could change this calculus (a topic we will touch on briefly at the end of this chapter).
+      </p>
+
+      <p>
+        Asymmetric encryption serves two purposes. The first, as described above, is <strong>confidentiality</strong>: encrypt with the recipient&rsquo;s public key, and only the recipient can decrypt. The second is <strong>authentication and integrity</strong>: if Bob encrypts a message (or, more precisely, a hash of a message) with his own <em>private key</em>, anyone can decrypt it with Bob&rsquo;s public key. The fact that it decrypts successfully proves that Bob &mdash; and only Bob &mdash; could have produced it, because only Bob has the private key. This is the basis of digital signatures, which we will explore shortly.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            {
+              title: 'Symmetric Encryption',
+              items: [
+                'One shared secret key',
+                'Same key encrypts and decrypts',
+                'Very fast (AES: hardware support)',
+                'Key distribution is difficult',
+                'Ideal for bulk data encryption',
+                'Example: AES-128, AES-256'
+              ]
+            },
+            {
+              title: 'Asymmetric Encryption',
+              items: [
+                'Public + private key pair',
+                'Public encrypts, private decrypts',
+                'Slower (1000x slower than AES)',
+                'No key distribution problem',
+                'Ideal for key exchange, signatures',
+                'Example: RSA-2048, ECC-256'
+              ]
+            },
+            { title: 'Symmetric vs. Asymmetric Encryption' }
+          );
+        </script>
+        <figcaption>Figure 17.3 &mdash; Comparing symmetric and asymmetric encryption. Each approach has distinct strengths; modern systems combine both through hybrid encryption.</figcaption>
+      </div>
+
+      <p>
+        There is, however, a significant practical limitation: asymmetric encryption is <strong>slow</strong> &mdash; roughly a thousand times slower than symmetric encryption. It also has a message size limit determined by the key size and padding scheme. For example, a 2048-bit RSA key with SHA-256 padding can encrypt at most 190 bytes of data. This makes RSA impractical for encrypting large messages or streaming data. The solution is <strong>hybrid encryption</strong>: use asymmetric encryption to securely exchange a symmetric key, then use that symmetric key (with AES) to encrypt the actual data. This is exactly what TLS does, as we will see later in this chapter. Hybrid encryption gives you the best of both worlds: the key distribution advantage of asymmetric crypto and the speed of symmetric crypto.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; RSA Key Generation and Encryption</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>from cryptography.hazmat.primitives.asymmetric import rsa, padding
+from cryptography.hazmat.primitives import hashes, serialization
+
+# Step 1: Generate an RSA key pair (2048-bit)
+private_key = rsa.generate_private_key(
+    public_exponent=65537,
+    key_size=2048
+)
+public_key = private_key.public_key()
+
+# Step 2: Encrypt a message with the public key
+message = b"Sensor alert: motion detected at perimeter gate 3"
+ciphertext = public_key.encrypt(
+    message,
+    padding.OAEP(
+        mgf=padding.MGF1(algorithm=hashes.SHA256()),
+        algorithm=hashes.SHA256(),
+        label=None
+    )
+)
+print(f"Ciphertext length: {len(ciphertext)} bytes")
+
+# Step 3: Decrypt with the private key
+plaintext = private_key.decrypt(
+    ciphertext,
+    padding.OAEP(
+        mgf=padding.MGF1(algorithm=hashes.SHA256()),
+        algorithm=hashes.SHA256(),
+        label=None
+    )
+)
+print(f"Decrypted: {plaintext.decode()}")
+# Output: Sensor alert: motion detected at perimeter gate 3</code></pre>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Hybrid Encryption: The Best of Both Worlds</div>
+        <p>
+          In practice, RSA is almost never used to encrypt actual message data directly. Instead, modern systems use <strong>hybrid encryption</strong>: the sender generates a random AES key (called a <em>session key</em>), encrypts the message with AES (fast, no size limit), and then encrypts the AES key itself with the recipient&rsquo;s RSA public key (slow, but the key is only 16&ndash;32 bytes). The recipient uses their RSA private key to recover the AES key, then uses the AES key to decrypt the message. This approach is used in TLS, PGP, and virtually every modern encryption system. It combines the convenience of public-key cryptography (no need to pre-share a secret) with the speed of symmetric encryption (AES is hardware-accelerated on modern processors).
+        </p>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Saving RSA Keys to PEM Files</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives import serialization
+
+# Generate key pair
+private_key = rsa.generate_private_key(
+    public_exponent=65537, key_size=2048
+)
+
+# Save private key to PEM file (keep this secret!)
+with open("private_key.pem", "wb") as f:
+    f.write(private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption()
+    ))
+
+# Save public key to PEM file (share freely)
+public_key = private_key.public_key()
+with open("public_key.pem", "wb") as f:
+    f.write(public_key.public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo
+    ))
+
+print("Key pair saved to private_key.pem and public_key.pem")</code></pre>
+      </div>
+
+      <div class="info-box">
+        <h4>Hands-On: Encryption &amp; Decryption Programs</h4>
+        <p>Practice implementing the concepts from this section with five ready-to-run Python programs at <a href="https://tinyurl.com/ee250enc" target="_blank">tinyurl.com/ee250enc</a>:</p>
+        <ol>
+          <li><strong>Symmetric encrypt</strong> &mdash; Encrypt a message using Fernet; outputs a key file and an encrypted message file</li>
+          <li><strong>Symmetric decrypt</strong> &mdash; Decrypt the encrypted message file using the given key</li>
+          <li><strong>Generate asymmetric key pair</strong> &mdash; Create RSA public/private key PEM files</li>
+          <li><strong>Asymmetric encrypt</strong> &mdash; Encrypt a message using a public key PEM file</li>
+          <li><strong>Asymmetric decrypt</strong> &mdash; Decrypt the encrypted message using a private key PEM file</li>
+        </ol>
+      </div>
+
+      <!-- ============================================================
+           Section 5: Hashing and Message Integrity
+           ============================================================ -->
+      <h2 id="hashing-and-integrity">Hashing and Message Integrity</h2>
+
+      <p class="lead">
+        Encryption protects the <em>confidentiality</em> of data &mdash; it ensures that only authorized parties can read it. But confidentiality alone is not enough. We also need to ensure <em>integrity</em>: that data has not been altered, either accidentally during transmission or deliberately by an attacker. The tool for verifying integrity is the <span class="key-term" data-note-id="note-cryptographic-hash">cryptographic hash function</span> &mdash; one of the most elegant and widely used constructions in all of computer science.
+      </p>
+<aside class="margin-note" id="note-cryptographic-hash">A one-way function that maps input data of any size to a fixed-size output (the hash or digest). It is deterministic, collision-resistant, and computationally infeasible to reverse.</aside>
+
+      <p>
+        A cryptographic hash function takes an input of any length &mdash; a single character, a sentence, an entire file &mdash; and produces a fixed-length output called a <strong>hash</strong> or <strong>digest</strong>. The function has several critical properties. It is <strong>deterministic</strong>: the same input always produces the same hash. It is a <strong>one-way function</strong>: given a hash, it is computationally infeasible to recover the original input. It exhibits the <strong>avalanche effect</strong>: even a tiny change in the input &mdash; flipping a single bit &mdash; produces a completely different hash. And it is <strong>collision-resistant</strong>: it is extraordinarily difficult to find two different inputs that produce the same hash. These properties make hash functions ideal for verifying that data has not been tampered with.
+      </p>
+
+      <p>
+        The most widely used hash function today is <strong>SHA-256</strong>, part of the SHA-2 family standardized by NIST. SHA-256 produces a 256-bit (32-byte) hash, typically represented as a 64-character hexadecimal string. It is the hash function used in Bitcoin&rsquo;s proof-of-work system, in digital certificates, and in countless other applications. Newer alternatives include SHA-3 (based on the Keccak sponge construction, offering a completely different internal design as a hedge against potential SHA-2 vulnerabilities) and BLAKE2 (optimized for speed while maintaining strong security guarantees). For most IoT applications, SHA-256 is the standard choice.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; SHA-256 Hashing</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import hashlib
+
+# Hash a sensor reading
+reading = "temperature=23.5,humidity=67.2,timestamp=1700000000"
+digest = hashlib.sha256(reading.encode()).hexdigest()
+print(f"SHA-256: {digest}")
+# e.g., "a1b2c3d4e5f6..."  (64 hex characters)
+
+# Demonstrate the avalanche effect: change one character
+reading_modified = "temperature=23.6,humidity=67.2,timestamp=1700000000"
+digest_modified = hashlib.sha256(reading_modified.encode()).hexdigest()
+print(f"Modified: {digest_modified}")
+# Completely different hash, even though only '5' changed to '6'
+
+# Verify integrity: compare hashes
+print(f"Match: {digest == digest_modified}")  # False</code></pre>
+      </div>
+
+      <p>
+        Hashing on its own can verify that data has not been altered, but it does not tell you <em>who</em> produced the data. If an attacker intercepts a message and its hash, they can modify the message, recompute the hash, and send both to the recipient &mdash; the recipient would see a valid hash and believe the message is authentic. To solve this, we combine hashing with a shared secret key to create an <strong>HMAC</strong> (Hash-Based Message Authentication Code). An HMAC is essentially a keyed hash: the sender computes the hash using both the message and a secret key, and attaches the result to the message. The recipient, who knows the same secret key, recomputes the HMAC and verifies that it matches. An attacker who does not know the key cannot forge a valid HMAC, even if they can modify the message. This is, in fact, exactly what Fernet uses internally: AES-128-CBC for encryption and HMAC-SHA256 for integrity verification.
+      </p>
+
+      <h3 id="digital-signatures">Digital Signatures</h3>
+
+      <p>
+        <strong>Digital signatures</strong> combine hashing with asymmetric encryption to provide both integrity and authentication without requiring a pre-shared secret key. The process works in two steps. To <em>sign</em> a message, the sender first computes a hash (digest) of the data, then encrypts that digest with their own <em>private key</em>. The result &mdash; the encrypted digest &mdash; is the digital signature, which is attached to the original data. To <em>verify</em> the signature, the recipient decrypts the signature using the sender&rsquo;s <em>public key</em> (recovering the original digest), independently computes the hash of the received data, and compares the two digests. If they match, two things are proven: the data has not been tampered with (integrity), and it was produced by someone who possesses the private key (authentication).
+      </p>
+
+      <p>
+        Digital signatures are the foundation of the <strong>digital certificate</strong> system that underpins all of internet security. A digital certificate binds a public key to an identity (a person, organization, or device) and is issued by a trusted <strong>Certificate Authority</strong> (CA). The certificate contains the owner&rsquo;s public key, identity information, an expiration date, and the CA&rsquo;s signature over all of it. The CA verifies the identity of the certificate holder and signs the certificate with the CA&rsquo;s own private key. When your browser connects to a website over HTTPS, the server presents its certificate; the browser verifies the CA&rsquo;s signature on the certificate using the CA&rsquo;s well-known public key; and if the signature is valid, the browser trusts that the public key in the certificate really belongs to the website. This chain of trust &mdash; from the website, through the CA, to the root certificates pre-installed in your browser &mdash; is what allows secure communication with servers you have never interacted with before.
+      </p>
+
+      <p>
+        Digital certificates appear in many everyday applications beyond web browsing. <strong>DocuSign</strong>, the electronic signature platform, is a vivid example. When you sign a document through DocuSign, the platform generates a digital signature by hashing the document and encrypting that hash with your private key. DocuSign itself acts as a Certificate Authority, vouching for the signer&rsquo;s identity. Anyone who receives the signed document can verify its authenticity and integrity using the signer&rsquo;s public key &mdash; confirming both <em>who</em> signed it and that the document has not been altered since signing. The same certificate infrastructure secures code signing (ensuring a software update really comes from the manufacturer), email security (S/MIME), and IoT device identity (each device provisioned with a unique certificate during manufacturing).
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'Data', color: 'var(--accent-teal)' },
+            { label: 'Hash (SHA-256)', color: 'var(--accent-gold)' },
+            { label: 'Digest', color: 'var(--accent-teal)' },
+            { label: 'Encrypt w/ Private Key', color: 'var(--accent-cardinal)' },
+            { label: 'Digital Signature', color: '#7C3AED' }
+          ], { title: 'Creating a Digital Signature', boxWidth: 150, arrowLen: 30 });
+        </script>
+        <figcaption>Figure 17.4 &mdash; Creating a digital signature: hash the data, then encrypt the digest with the signer&rsquo;s private key. The recipient verifies by decrypting with the public key and comparing digests.</figcaption>
+      </div>
+
+      <!-- ============================================================
+           Section 6: TLS/SSL
+           ============================================================ -->
+      <h2 id="tls-ssl">TLS/SSL: Securing Communication Channels</h2>
+
+      <p class="lead">
+        We now have all the cryptographic building blocks: symmetric encryption for fast bulk data protection, asymmetric encryption for key exchange and authentication, hashing for integrity verification, and digital certificates for establishing trust. <span class="key-term" data-note-id="note-tls">TLS</span> (Transport Layer Security) is the protocol that combines all of these pieces into a coherent system for securing communication over a network. Every time you see the padlock icon in your browser&rsquo;s address bar, TLS is at work. Every HTTPS connection, every secure MQTT session, every encrypted email exchange &mdash; all of them depend on TLS.
+      </p>
+<aside class="margin-note" id="note-tls">Transport Layer Security &mdash; a cryptographic protocol that provides encryption, authentication, and integrity for network communications. The successor to SSL (Secure Sockets Layer).</aside>
+
+      <p>
+        In essence, TLS uses asymmetric cryptography (public/private key pairs) just long enough to establish a shared secret, then switches to fast symmetric encryption (AES) for the actual data transfer. The server proves its identity by presenting a digital certificate signed by a trusted Certificate Authority. The client verifies the certificate, and if valid, both sides derive a session key for encrypting all subsequent communication.
+      </p>
+
+      <p>
+        TLS is <strong>protocol-agnostic</strong> &mdash; it sits between the transport layer (TCP) and the application layer, and can secure any application-layer protocol. HTTPS is HTTP over TLS. FTPS is FTP over TLS. And, crucially for IoT, MQTT can also run over TLS &mdash; using port 8883 instead of the standard port 1883 &mdash; to ensure that sensor data is encrypted, authenticated, and tamper-proof as it travels between devices, brokers, and cloud services.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">TLS in One Sentence</div>
+        <p>
+          TLS uses <strong>asymmetric encryption</strong> to securely exchange a <strong>symmetric key</strong>, then uses that symmetric key to encrypt all subsequent data &mdash; getting the security benefits of public-key cryptography and the speed benefits of symmetric cryptography in a single protocol.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 7: Authentication and Authorization
+           ============================================================ -->
+      <h2 id="authentication-authorization">Authentication and Authorization for IoT</h2>
+
+      <p class="lead">
+        Encryption ensures that data cannot be read by unauthorized parties, and integrity mechanisms ensure that data cannot be tampered with. But there is a prior question that encryption and hashing cannot answer on their own: <strong>who are you?</strong> <span class="key-term" data-note-id="note-authentication">Authentication</span> is the process of verifying that an entity &mdash; a user, a device, a service &mdash; is who it claims to be. And once identity is established, <strong>authorization</strong> determines what that entity is allowed to do.
+      </p>
+<aside class="margin-note" id="note-authentication">The process of verifying identity. In IoT, this applies to both users (who is accessing the dashboard?) and devices (is this really sensor #47?).</aside>
+
+      <p>
+        Authentication comes in many forms, and the appropriate mechanism depends on the threat model and the constraints of the system. <strong>Passwords</strong> are the most familiar method, but they are also the weakest: people choose predictable passwords, reuse them across services, and transmit them over insecure channels. <strong>One-Time Passwords</strong> (OTPs), sent via SMS or generated by an authenticator app, add a layer of security by requiring a code that changes every 30 seconds. <strong>Multi-Factor Authentication</strong> (MFA) combines two or more independent authentication methods &mdash; something you know (a password), something you have (a phone or hardware token), and something you are (a fingerprint or face scan) &mdash; making it much harder for an attacker to compromise all factors simultaneously. For IoT devices, which often have no keyboard or screen, authentication typically relies on <strong>digital certificates</strong> (each device has a unique certificate issued during manufacturing), <strong>security tokens</strong> (hardware-based credentials), or <strong>pre-shared keys</strong> provisioned during deployment.
+      </p>
+
+      <p>
+        Consider how easily common passwords can be cracked. In the lecture, students were shown SHA-256 hashes of common passwords and challenged to identify the original strings. The exercise illustrates a sobering reality: weak passwords can be broken in seconds using <strong>dictionary attacks</strong> (trying every word in a dictionary) or <strong>rainbow tables</strong> (precomputed hash-to-password mappings). This is why secure systems never store passwords in plaintext; they store salted hashes, where a unique random <strong>salt</strong> is added to each password before hashing, preventing rainbow table attacks. For IoT devices, the lesson is even more pointed: many ship with hardcoded default credentials that are publicly documented in their manuals, making password-based attacks trivially easy.
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Password Hash Challenge</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">echo -n "password123" | openssl dgst -sha256</span></div>
+          <div class="output">SHA2-256(stdin)= ef92b778bafe771e89245b89ecbc08a44a4e166c06659911881f383d4473e94f</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">$ </span><span class="command">echo -n "admin" | openssl dgst -sha256</span></div>
+          <div class="output">SHA2-256(stdin)= 8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918</div>
+          <div>&nbsp;</div>
+          <div class="output"><span class="highlight">These hashes are found in seconds by dictionary attacks!</span></div>
+          <div class="output"><span class="highlight">The Mirai botnet tried just 62 default username/password pairs.</span></div>
+        </div>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Try It: Password Hash Guessing</summary>
+        <p class="quiz-question">The SHA-256 hash below was generated from a common password. Can you figure out what it is?<br><code>5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8</code></p>
+        <ul class="quiz-options">
+          <li>admin123</li>
+          <li>letmein</li>
+          <li data-correct>password</li>
+          <li>qwerty</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The hash belongs to the string <strong>&ldquo;password&rdquo;</strong>. You can verify this yourself: <code>echo -n "password" | openssl dgst -sha256</code>. This exercise demonstrates why weak passwords offer no real protection &mdash; an attacker with a dictionary of common passwords can hash each one and compare it to a stolen hash in milliseconds. Always use strong, unique passwords and store them as <strong>salted hashes</strong>.</p>
+        </div>
+      </details>
+
+      <p>
+        A critical insight from the lecture material is that <strong>encryption alone is not enough to prevent replay attacks</strong>. To see why, consider a series of increasingly sophisticated attempts to authenticate a key fob to a door controller. Each scenario asks: can an attacker who records the radio transmission replay it later to unlock the door?
+      </p>
+
+      <div class="info-box">
+        <h4>Five Key Fob Authentication Scenarios</h4>
+        <p><strong>Scenario A &mdash; Send Hash(ID):</strong> The key fob hashes its ID and transmits the hash. <span style="color: var(--accent-cardinal); font-weight: 600;">Not secure.</span> The hash is always the same, so an attacker can record and replay it.</p>
+        <p><strong>Scenario B &mdash; Send Enc<sub>K</sub>(ID):</strong> The fob and door share a symmetric key K. The fob sends the ID encrypted with K. <span style="color: var(--accent-cardinal); font-weight: 600;">Not secure.</span> The ciphertext is always the same &mdash; replay works.</p>
+        <p><strong>Scenario C &mdash; Send Enc<sub>pub</sub>(ID):</strong> The fob encrypts its ID with the door&rsquo;s public key. <span style="color: var(--accent-cardinal); font-weight: 600;">Not secure.</span> With deterministic padding, the ciphertext is static and replayable.</p>
+        <p><strong>Scenario D &mdash; Send Enc<sub>priv</sub>(random):</strong> The fob encrypts a random message with its own private key. <span style="color: var(--accent-cardinal); font-weight: 600;">Not fully secure.</span> The door can verify the fob&rsquo;s identity, but without a fresh challenge there is no guarantee the message is current.</p>
+        <p><strong>Scenario E &mdash; Challenge-Response:</strong> The door sends a random <strong>nonce</strong>; the fob responds with Enc<sub>K</sub>(nonce). <span style="color: var(--accent-teal); font-weight: 600;">Secure!</span> The nonce is different every time, so a recorded response cannot be reused.</p>
+        <p>The lesson: <strong>encryption for confidentiality alone is not enough.</strong> Only an interactive challenge-response protocol, where the verifier injects freshness into each exchange, prevents replay attacks.</p>
+      </div>
+
+      <p>
+        Scenario E works because the door sends a random number (a <strong>nonce</strong>, meaning &ldquo;number used once&rdquo;) as a challenge. The key fob encrypts this nonce with the shared secret key and sends the result back as its response. The door decrypts the response, checks that it matches the nonce it sent, and grants access. Because the nonce is different every time, a recorded response from a previous session is useless &mdash; it corresponds to a different challenge. This seemingly small modification &mdash; replacing a static proof of identity with an interactive challenge-response &mdash; is the difference between a secure and an insecure authentication protocol.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createSequenceDiagram(
+            [{ label: 'Key Fob' }, { label: 'Door Controller' }],
+            [
+              { from: 0, to: 1, label: 'Request Access' },
+              { from: 1, to: 0, label: 'Challenge: Random Nonce N' },
+              { from: 0, to: 1, label: 'Response: Encrypt_K(N)' },
+              { from: 1, to: 0, label: 'Access Granted (nonce verified)' }
+            ],
+            { title: 'Challenge-Response Authentication' }
+          );
+        </script>
+        <figcaption>Figure 17.5 &mdash; Challenge-response authentication prevents replay attacks. The door sends a fresh random nonce each time, so replaying an old response will not work.</figcaption>
+      </div>
+
+      <p>
+        Once a device or user is authenticated, <strong>authorization</strong> determines what actions they are permitted to perform. Several access control models exist. <strong>Discretionary Access Control</strong> (DAC) lets the resource owner decide who gets access &mdash; much like file permissions in Unix. <strong>Role-Based Access Control</strong> (RBAC) assigns permissions based on roles: a &ldquo;sensor&rdquo; role might be allowed to publish data but not to read other sensors&rsquo; data; an &ldquo;administrator&rdquo; role might have full access. <strong>Attribute-Based Access Control</strong> (ABAC) makes decisions based on a combination of attributes &mdash; the user&rsquo;s identity, the resource being accessed, the time of day, the network location &mdash; enabling fine-grained policies like &ldquo;only allow firmware updates from devices connected to the factory network during maintenance windows.&rdquo; The <strong>OAuth</strong> protocol, widely used in web services, provides delegated authorization: it allows a third-party application to access resources on a user&rsquo;s behalf without exposing the user&rsquo;s credentials.
+      </p>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">A key fob sends its encrypted ID to a door controller each time the owner presses the unlock button. Why is this vulnerable, and what is the fix?</p>
+        <ul class="quiz-options">
+          <li>The encryption is too weak; use a longer key</li>
+          <li>The ID should be hashed instead of encrypted</li>
+          <li data-correct>An attacker can record and replay the encrypted ID; use a challenge-response protocol with a fresh nonce</li>
+          <li>The door should send the ID to the key fob instead</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">Since the encrypted ID is the same every time, an attacker can record the radio transmission and replay it to unlock the door. A <strong>challenge-response protocol</strong> solves this: the door sends a fresh random nonce as a challenge, the key fob encrypts the nonce with the shared key, and the door verifies the response. Since the nonce changes with every interaction, a recorded response cannot be reused.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 8: IoT-Specific Attacks
+           ============================================================ -->
+      <h2 id="iot-attacks">IoT-Specific Attacks</h2>
+
+      <p class="lead">
+        The security principles and mechanisms we have discussed so far &mdash; encryption, hashing, authentication, TLS &mdash; apply broadly across all of cybersecurity. But IoT systems face a particular set of threats that arise from their unique characteristics: they are physically accessible, wirelessly connected, resource-constrained, and deployed in large numbers. Understanding these IoT-specific attack vectors is essential for any engineer building connected systems.
+      </p>
+
+      <p>
+        <strong>Replay attacks</strong>, which we already encountered in the context of key fob authentication, are a persistent threat in IoT. Any time a device sends a message that will trigger an action &mdash; an actuator command, an access request, a firmware update &mdash; an attacker who can capture and retransmit that message can potentially trigger the action again. The defense, as we discussed, is to include a fresh, unpredictable element in each message (a nonce, a timestamp, or a sequence number) that the receiver can verify is current and has not been used before.
+      </p>
+
+      <p>
+        <strong>Man-in-the-middle (MITM) attacks</strong> occur when an attacker positions themselves between two communicating parties, intercepting and potentially modifying messages in transit. In a wireless IoT network, this is particularly insidious: an attacker can set up a rogue access point or base station that impersonates the legitimate network, causing devices to connect to the attacker instead. The attacker can then forward messages between the device and the real network, reading and modifying them along the way, while both parties believe they are communicating directly with each other. TLS with proper certificate verification is the primary defense against MITM attacks &mdash; the attacker cannot present a valid certificate for the legitimate server, so the client will detect the impersonation. But IoT devices that skip certificate verification (a disturbingly common shortcut) are vulnerable.
+      </p>
+
+      <p>
+        <strong>Side-channel attacks</strong> exploit information that leaks from the <em>physical implementation</em> of a cryptographic system, rather than from weaknesses in the algorithm itself. By carefully measuring a device&rsquo;s power consumption, electromagnetic emissions, or computation timing during cryptographic operations, an attacker can infer information about the secret key. For example, if an AES encryption takes slightly longer when certain key bits are 1 versus 0, a timing attack can reconstruct the key bit by bit. Side-channel attacks are particularly relevant to IoT because many IoT devices are physically accessible to an attacker, who can attach probes or position antennas close to the device. Defenses include constant-time implementations (where the execution time does not depend on the key), power analysis countermeasures, and hardware-based security modules that are designed to resist physical probing.
+      </p>
+
+      <p>
+        <strong>Firmware tampering</strong> is another IoT-specific concern. If an attacker can modify the firmware running on a device &mdash; either by physical access to the device or by compromising the firmware update mechanism &mdash; they can make the device do anything: report false sensor readings, execute malicious commands, or serve as a foothold for attacking other systems on the network. Secure boot mechanisms (which verify the cryptographic signature of firmware before executing it), code signing (where firmware updates are digitally signed by the manufacturer), and hardware-based roots of trust (such as TPMs and secure enclaves) all help defend against firmware tampering.
+      </p>
+
+      <p>
+        <strong>DDoS attacks</strong>, as we saw with Mirai, exploit the sheer number of IoT devices to generate overwhelming volumes of traffic. Researchers at USC have studied this threat in depth, building a real-world DDoS testbed using 52 heterogeneous Raspberry Pi nodes (a mix of RPi 3B and RPi 4 units). The testbed architecture mirrors a real botnet: <strong>1 control server</strong> orchestrates the attack, <strong>49 compromised botnet nodes</strong> generate malicious traffic, <strong>1 victim node</strong> receives the flood, and <strong>1 idle server</strong> generates benign background traffic for contrast. Using this platform, the team developed correlation-aware neural network models that detect DDoS attacks in real time by analyzing traffic patterns across multiple nodes simultaneously. Their work, published at ACM SenSys 2023 and in IEEE/ACM Transactions on Networking in 2024, demonstrates that machine learning can identify DDoS traffic patterns even when the individual attack packets resemble legitimate traffic &mdash; an important advance for defending the growing IoT ecosystem.
+      </p>
+
+      <p>
+        Finally, <strong>hardware-based security</strong> provides stronger guarantees than software-only approaches. Software can be patched, modified, or bypassed by an attacker who gains control of the operating system. Hardware-based security roots the trust chain in physical components that are much harder to compromise. Three approaches are particularly relevant to IoT.
+      </p>
+
+      <p>
+        A <strong>Trusted Platform Module</strong> (TPM) is a dedicated cryptographic chip, separate from the main processor, that provides several critical capabilities. It can generate and store cryptographic keys in hardware, making them inaccessible to software &mdash; even if the operating system is compromised, the keys inside the TPM remain safe. It generates true random numbers (essential for cryptographic operations, which require unpredictable values that software alone cannot reliably provide). And it performs <strong>remote attestation</strong>: creating an unforgeable hash summary of the device&rsquo;s hardware and software configuration, so a remote server can verify that the device has not been tampered with before trusting its data.
+      </p>
+
+      <p>
+        <strong>Secure enclaves</strong>, like those used in iPhones for Face ID and Touch ID, take a different approach. They provide a completely separate processor and storage area that is physically isolated from the rest of the system. Biometric data (your fingerprint template, your face map) is processed and stored entirely within the secure enclave; it never reaches the main processor or the operating system. Even Apple itself cannot extract this data from the device. For IoT, secure enclaves offer a model for protecting the most sensitive data &mdash; encryption keys, authentication credentials, calibration parameters &mdash; in hardware that is resistant to both software and physical attacks.
+      </p>
+
+      <p>
+        <strong>Trusted Execution Environments</strong> (TEEs), such as Intel&rsquo;s Software Guard Extensions (SGX), create isolated regions within the main processor itself. Code and data loaded into a TEE are encrypted in memory and protected from access by any other software, including the operating system and the hypervisor. This enables a powerful paradigm: even if you are running code on someone else&rsquo;s hardware (a cloud server, an edge computing node), the TEE ensures that your code and data remain confidential and tamper-proof. For IoT applications that rely on cloud or edge processing of sensitive data, TEEs offer a compelling solution.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createMatrixDiagram(
+            ['Replay', 'MITM', 'Side-Channel', 'Firmware', 'DDoS'],
+            ['Threat', 'Target', 'Defense'],
+            [
+              ['Retransmit captured messages', 'Integrity', 'Nonces / timestamps'],
+              ['Intercept + modify traffic', 'Confidentiality', 'TLS + cert verification'],
+              ['Measure power / timing leaks', 'Confidentiality', 'Constant-time code / TPM'],
+              ['Modify device software', 'Integrity', 'Secure boot / code signing'],
+              ['Overwhelm with traffic', 'Availability', 'ML detection / filtering']
+            ],
+            { title: 'IoT Attack Vectors and Defenses', cellWidth: 140, labelWidth: 100 }
+          );
+        </script>
+        <figcaption>Figure 17.6 &mdash; Common IoT attack vectors, the CIA property they target, and the primary defense mechanism for each.</figcaption>
+      </div>
+
+      <!-- ============================================================
+           Section 9: Privacy in the Age of Sensors
+           ============================================================ -->
+      <h2 id="privacy-in-the-age-of-sensors">Privacy in the Age of Sensors</h2>
+
+      <p class="lead">
+        Security and privacy are related but distinct concerns. Security asks: <em>can unauthorized parties access or modify data?</em> Privacy asks a deeper question: <em>even when data is handled by authorized parties, is it being used in ways that respect the rights and dignity of the individuals it describes?</em> In the Internet of Things, where sensors continuously collect data about people&rsquo;s movements, behaviors, health, and environments, privacy is not a peripheral concern &mdash; it is a fundamental ethical obligation.
+      </p>
+
+      <p>
+        The risks are real and varied. A smart home system that records when you arrive and leave, which rooms you occupy, and what appliances you use creates a detailed portrait of your daily life. A fitness tracker that monitors your heart rate, sleep patterns, and exercise habits generates intimate health data. Smart city sensors that track pedestrian and vehicle movements across a city can reveal where individuals go, whom they meet, and what they do. Even when this data is collected for benign purposes &mdash; improving energy efficiency, optimizing traffic flow, advancing medical research &mdash; it can be misused for surveillance, sold to data brokers, exposed in data breaches, or used for discrimination. The fundamental principles of privacy protection include <strong>consent</strong> (individuals should know what data is being collected and agree to it), <strong>data minimization</strong> (collect only what is needed), <strong>transparency</strong> (be clear about how data is used), and <strong>purpose limitation</strong> (use data only for the stated purpose).
+      </p>
+
+      <p>
+        One of the most insidious privacy threats is <strong>re-identification through data linking</strong>. Even when direct identifiers like names and Social Security numbers are removed from a dataset, <strong>quasi-identifiers</strong> &mdash; combinations of seemingly innocuous attributes like ZIP code, date of birth, and gender &mdash; can be used to uniquely identify individuals by linking the anonymized dataset with other publicly available databases. Research has shown that these three attributes alone are sufficient to uniquely identify a large fraction of the U.S. population. This means that simply removing names from a dataset is not sufficient to protect privacy; more sophisticated techniques are needed.
+      </p>
+
+      <p>
+        <strong>K-anonymity</strong> is one such technique. A dataset satisfies k-anonymity if every individual in the dataset is indistinguishable from at least k&minus;1 other individuals based on their quasi-identifiers. This is achieved by <strong>generalizing</strong> quasi-identifiers &mdash; replacing exact ages with age ranges, exact ZIP codes with broader regions &mdash; until each combination of quasi-identifier values appears at least k times. For example, if k=5, an attacker who knows a target&rsquo;s ZIP code, age range, and gender could narrow their identity down to a group of at least 5 people, but could not uniquely identify them.
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>ZIP Code</th>
+              <th>Age</th>
+              <th>Gender</th>
+              <th>Condition</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><del>90089</del> &rarr; 900**</td>
+              <td><del>28</del> &rarr; 25&ndash;30</td>
+              <td>M</td>
+              <td>Flu</td>
+            </tr>
+            <tr>
+              <td><del>90007</del> &rarr; 900**</td>
+              <td><del>26</del> &rarr; 25&ndash;30</td>
+              <td>M</td>
+              <td>Allergy</td>
+            </tr>
+            <tr>
+              <td><del>90033</del> &rarr; 900**</td>
+              <td><del>29</del> &rarr; 25&ndash;30</td>
+              <td>M</td>
+              <td>Asthma</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        The table above illustrates 3-anonymity: by generalizing ZIP codes to a common prefix and ages to a range, each row becomes indistinguishable from at least two others based on quasi-identifiers (ZIP, age, gender). An attacker who knows someone is a male aged 25&ndash;30 in the 900** ZIP area cannot determine which row is theirs, protecting the individual&rsquo;s medical condition. However, k-anonymity has limitations &mdash; if all individuals in a group share the same sensitive attribute (for example, if all three had &ldquo;Flu&rdquo;), the attacker would still learn the condition. Differential privacy provides stronger mathematical guarantees.
+      </p>
+
+      <p>
+        A more rigorous approach is <strong>differential privacy</strong>, which provides mathematical guarantees about how much information any single individual&rsquo;s data can contribute to the output of an analysis. The core idea is to add carefully calibrated <strong>random noise</strong> to queries or data before releasing results. The guarantee is captured by a parameter called <strong>epsilon</strong> (the privacy budget): a smaller epsilon means stronger privacy protection, at the cost of less accurate results. The formal definition ensures that the output of an analysis is nearly the same whether any single individual&rsquo;s data is included in the dataset or not &mdash; making it impossible for an attacker to determine whether a specific person contributed to the data. Differential privacy is used in practice by Apple (for iOS analytics), Google (for Chrome usage statistics), and the U.S. Census Bureau (for the 2020 Census).
+      </p>
+
+      <p>
+        <strong>Federated learning</strong> takes a different approach to privacy preservation, one that is particularly relevant to IoT. Instead of collecting data from devices onto a central server and training a machine learning model there, federated learning keeps the data on each device. Each device trains a local copy of the model on its own data, and only the <em>model updates</em> (gradients) are sent to a central server, which aggregates the updates from many devices to improve the global model. The raw data never leaves the device. This approach, pioneered by Google for improving keyboard predictions on Android phones, is increasingly used for health data analysis, edge AI applications, and any scenario where the privacy of user data must be preserved while still enabling collective learning.
+      </p>
+
+      <p>
+        Two emerging techniques push the boundaries of what is possible in privacy-preserving computation. <strong>Fully Homomorphic Encryption</strong> (FHE), first theorized by Craig Gentry in 2009, allows computation to be performed directly on encrypted data without ever decrypting it. The result of the computation, when decrypted, is the same as if the computation had been performed on the plaintext. This means a cloud server could process sensitive IoT data (medical readings, financial transactions) without ever seeing the raw values. While current FHE implementations remain slow, software libraries like Microsoft SEAL are making the technology increasingly practical. <strong>Zero-Knowledge Proofs</strong> (ZKPs) allow one party to prove a statement is true &mdash; for example, that a computation was performed correctly on specific data &mdash; without revealing anything about the underlying data or computation. A particularly efficient variant is the <strong>ZK-SNARK</strong> (Zero-Knowledge Succinct Non-Interactive Argument of Knowledge), which produces compact proofs that can be verified in milliseconds. ZKPs are already used in blockchain systems like Zcash and Ethereum Layer 2 rollups, and their potential applications in IoT include proving sensor data authenticity without revealing the data itself.
+      </p>
+
+      <div class="callout callout-important">
+        <div class="callout-title">Privacy Is Not Optional</div>
+        <p>
+          As IoT engineers, we have a responsibility that goes beyond writing secure code. We are building systems that observe people &mdash; their homes, their health, their movements, their habits. The data these systems collect can improve lives, but it can also be used to surveil, discriminate, and control. Privacy protection is not just a legal requirement (though regulations like GDPR and CCPA make it one); it is an ethical obligation. <strong>Design for privacy from the start</strong>: minimize data collection, encrypt data at rest and in transit, use techniques like differential privacy and federated learning, and always ask yourself: &ldquo;What could go wrong if this data were misused?&rdquo;
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">How does federated learning protect user privacy while still enabling machine learning?</p>
+        <ul class="quiz-options">
+          <li>It encrypts all data before sending it to the server</li>
+          <li>It anonymizes user data by removing identifiers before training</li>
+          <li data-correct>It keeps data on each device, sending only model updates (gradients) to a central server that aggregates them</li>
+          <li>It uses differential privacy to add noise to the training data</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">In federated learning, raw data <strong>never leaves the user&rsquo;s device</strong>. Each device trains a local model on its own data and sends only the model updates (gradients, not raw data) to a central server. The server aggregates updates from many devices to improve the global model, then distributes the improved model back. This preserves privacy because the server never sees any individual&rsquo;s raw data &mdash; only the aggregate effect of many users&rsquo; data on the model weights.</p>
+        </div>
+      </details>
+
+      <div class="callout callout-history">
+        <div class="callout-title">A Brief History of Cryptography</div>
+        <p>
+          The story of cryptography spans millennia. The Caesar cipher (50 BC) shifted letters by a fixed offset. The Hill cipher (1929) introduced matrix-based encryption. The Enigma machine (1930s&ndash;40s) automated polyalphabetic substitution, and its breaking by Alan Turing at Bletchley Park helped end World War II. DES (1977) became the first widely adopted standard for digital encryption. That same year, Rivest, Shamir, and Adleman published the RSA algorithm, solving the key distribution problem. AES replaced DES in 2001, and Gentry&rsquo;s 2009 breakthrough in fully homomorphic encryption opened the door to computation on encrypted data. Each advance was driven by the same fundamental tension: the need for privacy in communication versus the desire to intercept and decode.
+        </p>
+      </div>
+
+      <div class="callout callout-important">
+        <div class="callout-title">The Secure IoT Device Lifecycle</div>
+        <p>
+          Security is not a one-time setup &mdash; it is a lifecycle. A properly secured IoT device addresses security at every stage:
+        </p>
+        <ul>
+          <li><strong>Secure Boot:</strong> The device verifies its firmware signature on every power-up, ensuring no tampered code can execute.</li>
+          <li><strong>Key Provisioning:</strong> Each device receives unique cryptographic keys during manufacturing, stored in a hardware security module (HSM) or secure element.</li>
+          <li><strong>Encrypted Communication:</strong> All data in transit is encrypted (TLS for HTTP, TLS/DTLS for MQTT/CoAP).</li>
+          <li><strong>Firmware Updates:</strong> Over-the-air (OTA) updates are digitally signed. The device verifies the signature before applying the update.</li>
+          <li><strong>Key Rotation:</strong> Cryptographic keys are periodically rotated to limit the damage if a key is compromised.</li>
+          <li><strong>Decommissioning:</strong> When a device is retired, its keys are revoked and sensitive data is securely wiped.</li>
+        </ul>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Privacy Engineering Checklist for IoT</div>
+        <ul>
+          <li><strong>Data Minimization:</strong> Collect only the data you need. If you need "is someone home?" do not collect video &mdash; a motion sensor suffices.</li>
+          <li><strong>Purpose Limitation:</strong> Use collected data only for the stated purpose. Temperature data for HVAC control should not feed a marketing profile.</li>
+          <li><strong>Anonymization:</strong> Remove or hash personally identifiable information (PII) at the earliest possible stage &mdash; ideally on the device itself.</li>
+          <li><strong>Retention Limits:</strong> Define and enforce data retention policies. Delete raw sensor data after aggregation; keep only summaries.</li>
+          <li><strong>Transparency:</strong> Tell users what you collect, why, and for how long. Provide a way to download or delete their data.</li>
+          <li><strong>Differential Privacy:</strong> When publishing aggregate statistics, add calibrated noise to prevent individual records from being reverse-engineered.</li>
+        </ul>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Design Decision</summary>
+        <p class="quiz-question">You are building a smart office system that tracks room occupancy to optimize HVAC. A colleague suggests using cameras with facial recognition. What is the best approach from a privacy engineering perspective?</p>
+        <ul class="quiz-options">
+          <li>Use cameras but encrypt the video feed</li>
+          <li>Use cameras but delete footage after 24 hours</li>
+          <li>Use cameras but anonymize faces with blurring</li>
+          <li data-correct>Use passive infrared (PIR) motion sensors or CO2 sensors instead of cameras</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The principle of <strong>data minimization</strong> says: collect only the data you need. For HVAC optimization, you need occupancy counts, not identity. PIR sensors or CO2 sensors provide occupancy information without capturing any personally identifiable data. Cameras with any mitigation (encryption, deletion, blurring) still collect far more sensitive data than the application requires, creating unnecessary privacy risk and regulatory burden.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 10: The Road Ahead
+           ============================================================ -->
+      <h2 id="the-road-ahead">The Road Ahead: Building Responsibly</h2>
+
+      <p class="lead">
+        We have reached the end of this book, and I want to step back from the technical details &mdash; from cipher suites and hash functions and nonce-based challenge-response protocols &mdash; to reflect on what we have built together over these seventeen chapters, and where the field of IoT is headed.
+      </p>
+
+      <p>
+        We began this journey by asking a simple question: what happens when everyday objects become connected to the Internet? From that starting point, we built an understanding of the entire IoT stack. We learned how data travels across networks &mdash; the layered architecture of the Internet, the socket abstractions that let programs communicate, the HTTP and CoAP protocols that structure their conversations, the MQTT pub/sub pattern that scales their interactions to thousands of devices. We learned how the physical world is sensed &mdash; how radio waves propagate through space, how sensors convert physical phenomena into electrical signals, how analog signals are digitized and made useful by computers. We explored how intelligence is extracted from data &mdash; signal processing techniques that filter noise and reveal patterns, machine learning algorithms that learn to classify and predict. We studied how computation is distributed across the cloud, the edge, and the fog, and how the engineering decisions at each layer involve tradeoffs between latency, bandwidth, cost, and capability.
+      </p>
+
+      <p>
+        The security landscape itself continues to evolve. On the horizon looms <strong>quantum computing</strong>, which threatens to break the mathematical assumptions underlying RSA and other asymmetric cryptography schemes. A sufficiently powerful quantum computer running Shor&rsquo;s algorithm could factor the large prime numbers that RSA relies upon, rendering current public-key infrastructure obsolete. The cryptographic community is already preparing: NIST has been running a multi-year competition to standardize <strong>post-quantum cryptographic</strong> algorithms that are resistant to quantum attacks. For IoT devices with lifetimes measured in decades, the transition to post-quantum cryptography is not a distant concern &mdash; it is an active engineering challenge. Devices deployed today may still be in operation when quantum computers become practical, and those devices need cryptographic foundations that will remain secure.
+      </p>
+
+      <p>
+        And now, in this final chapter, we have confronted the responsibility that comes with all of this power. The Internet of Things is not merely a technical system; it is a system that observes, records, and acts upon the physical world and the people in it. A bridge monitoring system that detects structural weakness before failure can save lives. A smart grid that optimizes energy distribution can reduce carbon emissions. A precision agriculture system that waters crops only when needed can conserve scarce water resources. But the same technologies that enable these benefits also enable surveillance, manipulation, and harm if they are not built with security, privacy, and ethics at their foundation.
+      </p>
+
+      <p>
+        The threats we have studied in this chapter &mdash; botnets, replay attacks, side-channel exploits, firmware tampering, privacy violations &mdash; are not abstract academic exercises. They are real attacks that have affected real systems and real people. The Mirai botnet was not created by a nation-state with unlimited resources; it was created by a college student exploiting the simplest possible vulnerability. The lesson is humbling: in IoT, the gap between a well-built system and a dangerously flawed one can come down to whether someone bothered to change the default password, validate a certificate, or add a nonce to an authentication protocol.
+      </p>
+
+      <p>
+        As you go forward and build IoT systems of your own &mdash; whether as a student, a researcher, or a practicing engineer &mdash; I hope you will carry with you not just the technical knowledge from these chapters, but also a sense of obligation. Build systems that are secure by default, not by afterthought. Design for privacy from the beginning, not as a feature bolted on at the end. Think about the failure modes &mdash; not just &ldquo;what happens when this system works?&rdquo; but &ldquo;what happens when this system is attacked, misused, or fails?&rdquo; Apply the principle of least privilege: give every device and every user exactly the access they need and nothing more. Keep your systems updated, your firmware signed, your keys rotated, and your threat models current.
+      </p>
+
+      <p>
+        And above all, remember that behind every data point collected by an IoT sensor is a person whose life is touched by the system you build. The temperature reading from a hospital room represents a patient. The motion sensor in a home observes a family. The traffic camera at an intersection watches a community. The technology is powerful and the possibilities are genuinely exciting, but power without responsibility is negligence. The world needs engineers who can build IoT systems that are not only clever and efficient, but also trustworthy, safe, and respectful of human dignity.
+      </p>
+
+      <blockquote>
+        The best engineers do not just ask &ldquo;can we build this?&rdquo; They ask &ldquo;should we build this?&rdquo; and &ldquo;if we build it, what safeguards must we put in place?&rdquo; In the Internet of Things, where software meets the physical world, these questions have never been more important.
+        <cite>&mdash; A principle for responsible IoT engineering</cite>
+      </blockquote>
+
+      <p>
+        Thank you for taking this journey through the Internet of Things. The field is young, the problems are real, and the opportunities to do meaningful work &mdash; work that improves lives and respects the people it serves &mdash; are vast. Build well. Build responsibly. And build with care.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Explain why IoT devices are uniquely vulnerable to security attacks</li>
+          <li>Describe how symmetric encryption (AES) and asymmetric encryption (RSA) work and their tradeoffs</li>
+          <li>Explain how hash functions, digital signatures, and certificates provide integrity and authentication</li>
+          <li>Conduct a basic threat model for an IoT system: identify assets, threats, and mitigations</li>
+          <li>Apply privacy-preserving techniques (anonymization, differential privacy, data minimization) to IoT data collection</li>
+          <li>Design a security checklist for an IoT deployment covering encryption, authentication, firmware updates, and monitoring</li>
+        </ul>
+      </div>
+
+      <!-- Chapter Navigation -->
+      <nav class="chapter-nav">
+        <a href="ch16-distributed-computing.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous Chapter</span>
+          <span class="chapter-nav-title">Distributed Computing</span>
+        </a>
+        <div></div>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

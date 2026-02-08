@@ -1,0 +1,847 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 12: Embedded Hardware &amp; Concurrency - The Internet of Things</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#embedded-processors">Embedded Processors &amp; SoC</a></li>
+        <li><a href="#arm-architecture" class="toc-h3">ARM Architecture</a></li>
+        <li><a href="#esp32-platform">The ESP32 Platform</a></li>
+        <li><a href="#memory-architecture" class="toc-h3">Memory Architecture</a></li>
+        <li><a href="#embedded-operating-systems">Embedded Operating Systems</a></li>
+        <li><a href="#concurrency-and-threads">Concurrency &amp; Threads</a></li>
+        <li><a href="#thread-synchronization">Thread Synchronization</a></li>
+        <li><a href="#inter-chip-communication">Inter-Chip Serial Communication</a></li>
+        <li><a href="#motors-and-actuators">Motors &amp; Actuators</a></li>
+        <li><a href="#putting-it-together">Putting It All Together</a></li>
+        <li><a href="#looking-ahead">Looking Ahead</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 12</span>
+        <h1>Embedded Hardware &amp; Concurrency</h1>
+        <p class="chapter-subtitle">From processors and memory to real-time operating systems and concurrency &mdash; understanding the embedded hardware that powers IoT devices.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 14&ndash;15</span>
+          <span>~22 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 11 (sensors and actuators), Chapter 3 (Python, threading basics).</em></p>
+        <ul>
+          <li>Compare microcontrollers and microprocessors and identify when to use each in IoT</li>
+          <li>Explain how I2C, SPI, and UART serial protocols enable inter-chip communication</li>
+          <li>Describe RTOS concepts: tasks, scheduling, preemption, and real-time guarantees</li>
+          <li>Identify concurrency hazards (race conditions, deadlocks) and apply solutions (mutexes, semaphores)</li>
+          <li>Estimate battery lifetime from a duty-cycle power profile</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: Embedded Processors & SoC
+           ============================================================ -->
+      <h2 id="embedded-processors">Embedded Processors &amp; System-on-Chip</h2>
+
+      <p class="lead">
+        Every IoT device, no matter how small or seemingly simple, has a brain. That brain is a processor &mdash; and in the IoT world, processors do not come alone. They arrive bundled with memory, radios, analog-to-digital converters, encryption engines, and a constellation of peripheral interfaces, all fabricated on a single sliver of silicon. This integration is what we call a <span class="key-term" data-note-id="note-soc">System-on-Chip</span>, and understanding it is the key to understanding why modern IoT devices can be so small, so cheap, and so capable.
+      </p>
+<aside class="margin-note" id="note-soc">System-on-Chip (SoC) &mdash; the integration of a processor core, memory, peripherals, and application-specific hardware onto a single integrated circuit, replacing what used to require an entire circuit board of discrete chips.</aside>
+
+      <p>
+        Not so long ago, building an embedded system meant populating a circuit board with a separate processor chip, separate memory chips, a separate radio module, separate timer circuits, and separate analog interface chips. Each component came in its own package, connected by copper traces on a printed circuit board. The result was bulky, power-hungry, and expensive. The revolution that made the Internet of Things possible was the steady march of integration: year by year, more and more of those discrete components were absorbed into a single chip. Today, a modern SoC like the Texas Instruments CC2538 &mdash; used in the OpenMote IoT platform &mdash; packs an ARM Cortex-M3 processor, 32 KB of RAM, up to 512 KB of flash memory, an IEEE 802.15.4 radio interface for Zigbee communication, an AES encryption accelerator, analog-to-digital converters, multiple timers, and bus interfaces including USB, UART, and I2C, all on one chip smaller than your thumbnail.
+      </p>
+
+      <p>
+        The economics of this integration are fascinating. Processor designs are often sold as <strong>intellectual property (IP)</strong> &mdash; design files that a chip manufacturer licenses, customizes, and then fabricates alongside application-specific circuitry. This is why you will find the same ARM processor core inside devices as different as a smart thermostat, a fitness tracker, and an industrial sensor. The processor design is a reusable building block; the SoC designer adds the peripherals and specialized hardware that a particular application demands, then sends the combined design to a foundry for fabrication.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTreeDiagram({
+            label: 'System-on-Chip',
+            color: 'var(--accent-cardinal)',
+            children: [
+              { label: 'Processor Core', color: 'var(--accent-teal)', children: [
+                { label: 'ARM Cortex-M', color: '#2563EB' },
+                { label: 'Xtensa / RISC-V', color: '#2563EB' }
+              ]},
+              { label: 'Memory', color: 'var(--accent-teal)', children: [
+                { label: 'SRAM', color: '#059669' },
+                { label: 'Flash', color: '#059669' },
+                { label: 'ROM', color: '#059669' }
+              ]},
+              { label: 'Peripherals', color: 'var(--accent-teal)', children: [
+                { label: 'ADC / DAC', color: '#D97706' },
+                { label: 'Timers', color: '#D97706' },
+                { label: 'GPIO', color: '#D97706' }
+              ]},
+              { label: 'Communication', color: 'var(--accent-teal)', children: [
+                { label: 'Wi-Fi / BT', color: '#7C3AED' },
+                { label: 'UART / SPI', color: '#7C3AED' },
+                { label: 'I2C / USB', color: '#7C3AED' }
+              ]}
+            ]
+          }, { title: 'Anatomy of a System-on-Chip', nodeWidth: 105 });
+        </script>
+        <figcaption>Figure 12.1 &mdash; A modern SoC integrates the processor, memory, peripherals, and communication interfaces that previously required separate chips on a circuit board.</figcaption>
+      </div>
+
+      <h3 id="arm-architecture">ARM Architecture</h3>
+
+      <p>
+        If there is one name that dominates the embedded processor landscape, it is <span class="key-term" data-note-id="note-arm">ARM</span>. Spun off from Apple and Acorn Technologies in 1990, ARM Holdings does something unusual: it does not manufacture silicon chips. Instead, it designs processor architectures and sells them as intellectual property to chip makers like Qualcomm, Texas Instruments, and Espressif. The business model has been spectacularly successful. Roughly 70% of all chips produced today contain an embedded processor, and ARM holds about 34% of that market. In 2016 alone, 17.7 billion parts shipped with ARM technology inside them.
+      </p>
+<aside class="margin-note" id="note-arm">Advanced RISC Machines &mdash; a company that designs processor architectures sold as IP to chip manufacturers. ARM processors dominate mobile and embedded computing due to their power efficiency.</aside>
+
+      <p>
+        ARM organizes its processor designs into families, each optimized for a different class of application. The <strong>Cortex-A</strong> (Application) family targets high-performance devices running full operating systems &mdash; your smartphone, smart TV, or IoT gateway. The <strong>Cortex-R</strong> (Real-time) family is built for applications where predictable timing is critical, such as automotive braking systems and powertrain controllers. And the <strong>Cortex-M</strong> (Microcontroller) family &mdash; the one most relevant to IoT &mdash; is designed for cost-sensitive, deterministic applications like smart sensors, automotive body electronics, and the kind of embedded devices we build in this course.
+      </p>
+
+      <p>
+        Within the Cortex-M family, there is a spectrum of capability. The <strong>M0 and M0+</strong> offer the lowest power consumption and smallest code size, perfect for simple sensor nodes that need to run for years on a coin cell battery. The <strong>M3 and M4</strong> step up with DSP instructions (multiply-and-accumulate operations essential for signal processing) and optional hardware floating-point support. The <strong>M7</strong> adds caches for higher performance, while the <strong>M23</strong> incorporates hardware security features. This range lets IoT designers pick exactly the right balance of performance, power, and cost for their application.
+      </p>
+
+      <p>
+        ARM processors use a <strong>RISC</strong> (Reduced Instruction Set Computer) architecture &mdash; a design philosophy that favors a smaller set of simple, fast instructions over the larger, more complex instruction sets found in CISC (Complex Instruction Set Computer) processors like Intel's x86. The instruction set architecture defines the interface between software and hardware: it specifies the primitive operations that the compiler can translate your C or Python code into. Most instructions fall into three categories: arithmetic and logic operations, data transfer operations (moving data between registers and memory), and control operations (branches and function calls). The simplicity of RISC instructions translates directly into lower power consumption &mdash; a critical advantage for battery-powered IoT devices.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createBarChartDiagram([
+            { label: 'Cortex-M0/M0+', value: 1, color: 'var(--accent-teal)' },
+            { label: 'Cortex-M3', value: 3, color: 'var(--accent-teal)' },
+            { label: 'Cortex-M4 (DSP)', value: 5, color: '#2563EB' },
+            { label: 'Cortex-M7 (Cache)', value: 8, color: '#7C3AED' },
+            { label: 'Cortex-R (RT)', value: 7, color: '#D97706' },
+            { label: 'Cortex-A (App)', value: 10, color: 'var(--accent-cardinal)' }
+          ], { title: 'ARM Cortex Family: Relative Performance', yLabel: 'Performance (relative)', maxValue: 12 });
+        </script>
+        <figcaption>Figure 12.2 &mdash; ARM Cortex processor families span a wide performance range. The M-series targets IoT and embedded, the R-series targets real-time applications, and the A-series targets high-performance computing.</figcaption>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">The Rise of RISC-V</div>
+        <p>
+          A notable challenger to ARM has emerged: <strong>RISC-V</strong>, an open-source instruction set architecture with no licensing fees or royalties. Unlike ARM, where chip makers must pay for the privilege of using the design, RISC-V lets anyone design, manufacture, and sell processors based on its specifications. Custom processors can be designed, shared, and modified freely. This openness is democratizing hardware design in much the same way that Linux democratized operating systems, and RISC-V is gaining traction rapidly in the IoT space where cost sensitivity is paramount. Other competitors in the embedded processor space include Synopsys ARC and Intel Atom, but ARM and RISC-V dominate the IoT conversation.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 2: The ESP32 Platform
+           ============================================================ -->
+      <h2 id="esp32-platform">The ESP32 Platform</h2>
+
+      <p class="lead">
+        If the ARM architecture is the blueprint, then the <span class="key-term" data-note-id="note-esp32">ESP32</span> is the device that put powerful, connected microcontrollers into the hands of millions of hobbyists and professionals alike. Developed by Espressif Systems out of Shanghai, the ESP32 is a low-cost, high-capability microcontroller that has become one of the most popular platforms for IoT prototyping and even production deployment. Its secret: it packs a dual-core processor, Wi-Fi, Bluetooth, and a rich set of peripherals into a chip that costs just a few dollars.
+      </p>
+<aside class="margin-note" id="note-esp32">A low-cost microcontroller from Espressif Systems featuring a dual-core Xtensa CPU (up to 240 MHz), built-in Wi-Fi and Bluetooth, and extensive peripheral support, widely used in IoT applications.</aside>
+
+      <p>
+        The ESP32's Xtensa dual-core CPU runs at up to 240 MHz &mdash; fast enough for most IoT workloads and even some edge computing tasks. Built-in Wi-Fi and Bluetooth connectivity mean you do not need a separate radio module, which simplifies board design and reduces cost. The peripheral support is extensive: GPIO pins for digital I/O, ADC and DAC for analog signals, SPI, I2C, and UART for serial communication, and PWM outputs for motor control and LED dimming. And the ESP32 comes with <strong>FreeRTOS built in</strong>, giving you real-time multitasking out of the box.
+      </p>
+
+      <p>
+        The ESP32 is not just a hobbyist toy. It has found its way into commercial products from major brands: Belkin smart plugs, LIFX Mini Smart Bulbs, Pium Smart Diffusers, and SimpliSafe home security systems all run on ESP32 hardware. Two development frameworks are available: <strong>ESP-IDF</strong> (the Espressif IoT Development Framework) offers full control and production-grade tooling, while the <strong>Arduino Core for ESP32</strong> provides a simplified API for rapid prototyping. Most students start with the Arduino Core and graduate to ESP-IDF as their projects grow more complex.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createPinoutDiagram({
+            left: [
+              { label: '3V3', type: 'power' },
+              { label: 'GND', type: 'ground' },
+              { label: 'GPIO 15', type: 'gpio' },
+              { label: 'GPIO 2 (ADC)', type: 'data' },
+              { label: 'GPIO 4 (ADC)', type: 'data' },
+              { label: 'GPIO 16 (RX2)', type: 'data' },
+              { label: 'GPIO 17 (TX2)', type: 'data' },
+              { label: 'GPIO 5 (SPI CS)', type: 'gpio' },
+              { label: 'GPIO 18 (SPI CLK)', type: 'gpio' },
+              { label: 'GPIO 19 (SPI MISO)', type: 'gpio' }
+            ],
+            right: [
+              { label: 'VIN (5V)', type: 'power' },
+              { label: 'GND', type: 'ground' },
+              { label: 'GPIO 13', type: 'gpio' },
+              { label: 'GPIO 12', type: 'gpio' },
+              { label: 'GPIO 14', type: 'gpio' },
+              { label: 'GPIO 27', type: 'gpio' },
+              { label: 'GPIO 26 (DAC)', type: 'data' },
+              { label: 'GPIO 25 (DAC)', type: 'data' },
+              { label: 'GPIO 21 (I2C SDA)', type: 'data' },
+              { label: 'GPIO 22 (I2C SCL)', type: 'data' }
+            ]
+          }, { title: 'ESP32 DevKit Pin Layout (Simplified)', chipLabel: 'ESP32' });
+        </script>
+        <figcaption>Figure 12.3 &mdash; A simplified view of the ESP32 DevKit pinout, showing the variety of interfaces: power, ground, GPIO, ADC, DAC, SPI, I2C, and UART &mdash; all on a single board.</figcaption>
+      </div>
+
+      <h3 id="memory-architecture">Memory Architecture</h3>
+
+      <p>
+        Understanding an embedded system's memory architecture is critical for writing efficient code &mdash; and for understanding why embedded programming feels so different from writing code on a laptop with gigabytes of RAM. The ESP32 follows the classic <strong>memory hierarchy</strong>: a small number of very fast registers at the top, then cache, then SRAM, then flash memory, and optionally external storage at the bottom. Each level trades speed for capacity.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createLayerDiagram([
+            { label: 'External Storage (SD card, etc.)', description: 'Slowest, largest capacity, removable', color: '#9CA3AF' },
+            { label: 'Flash Memory: 2-4 MB (SPI, non-volatile)', description: 'Non-volatile program storage, limited write cycles', color: '#D97706' },
+            { label: 'SRAM: 552 KB (IRAM + DRAM)', description: 'Fast volatile memory for instructions and data', color: '#2563EB' },
+            { label: 'Boot ROM: 448 KB', description: 'Stores bootloader and core functions', color: '#7C3AED' },
+            { label: 'CPU Registers: 256 KB (64 x 32-bit)', description: 'Fastest storage, directly in the processor', color: 'var(--accent-cardinal)' }
+          ], { title: 'ESP32 Memory Hierarchy', width: 520 });
+        </script>
+        <figcaption>Figure 12.4 &mdash; The ESP32 memory hierarchy, from the fastest registers at the top to the largest but slowest external storage at the bottom.</figcaption>
+      </div>
+
+      <p>
+        The ESP32's <strong>SRAM</strong> (552 KB) is split between instruction RAM (IRAM) and data RAM (DRAM), including the stack and heap. SRAM is volatile &mdash; its contents vanish when power is removed &mdash; but it is fast and directly addressable by the CPU. It is built from flip-flops (transistors), which is why it is so much faster than flash memory. This is where your running program's variables, function call stacks, and dynamically allocated data live.
+      </p>
+
+      <p>
+        <strong>Flash memory</strong> (2&ndash;4 MB, connected via SPI) is where your compiled program and any persistent data reside. Flash is non-volatile &mdash; it retains data without power &mdash; but it comes with a crucial limitation: it has a finite number of write cycles, typically fewer than 10<sup>6</sup> total writes. This is why you should never write to flash in a tight loop; doing so can wear out the memory in hours. Flash uses floating-gate transistors that trap charge to store bits, which is what makes them retain data but also what limits their endurance.
+      </p>
+
+      <p>
+        There is one more memory region worth knowing about: <strong>RTC memory</strong> (8&ndash;16 KB). This small block is powered by the real-time clock circuitry and retains its contents even in deep sleep mode, making it invaluable for saving state across sleep-wake cycles &mdash; a technique we will explore when we discuss power management.
+      </p>
+
+      <p>
+        When a program runs on the ESP32, its memory is organized into familiar regions. The <strong>text segment</strong> holds the compiled machine code. The <strong>data segment</strong> stores initialized global variables. The <strong>BSS segment</strong> holds uninitialized globals (zeroed at startup). The <strong>heap</strong> is where dynamic memory allocation (via <code>malloc</code> in C, or Python's object creation) draws from. And the <strong>stack</strong> holds local variables and function call frames, growing and shrinking as functions are called and return.
+      </p>
+
+      <p>
+        The distinction between <strong>stack and heap</strong> is particularly important in embedded programming. The stack is fast, with automatic allocation and deallocation following a simple LIFO (last-in, first-out) pattern &mdash; when a function returns, its local variables are instantly reclaimed. But the stack is limited in size, and exceeding it (a <em>stack overflow</em>) causes crashes. The heap is larger and supports dynamic allocation, but it requires manual management (<code>malloc</code>/<code>free</code> in C) and is susceptible to <strong>fragmentation</strong> &mdash; over time, the heap can become a patchwork of small free blocks that cannot satisfy larger allocation requests, even though the total free memory is sufficient. In resource-constrained embedded systems, heap fragmentation is a real and insidious problem that can cause failures after days or weeks of continuous operation.
+      </p>
+
+      <p>
+        On the ESP32 with FreeRTOS, each task gets its own stack (specified in the <code>xTaskCreate()</code> call), including the main loop task, the idle task (which handles cleanup and can put the CPU to sleep), timer service tasks, interrupt stacks, and startup tasks. Choosing the right stack size for each task is a balancing act: too small and the task will overflow, too large and you waste precious SRAM that other tasks need.
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Memory Type</th>
+              <th>Size (ESP32)</th>
+              <th>Speed</th>
+              <th>Volatile?</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Registers</td>
+              <td>256 KB</td>
+              <td>Fastest</td>
+              <td>Yes</td>
+              <td>CPU computation</td>
+            </tr>
+            <tr>
+              <td>SRAM</td>
+              <td>552 KB</td>
+              <td>Fast</td>
+              <td>Yes</td>
+              <td>Instructions &amp; data (stack, heap)</td>
+            </tr>
+            <tr>
+              <td>Flash</td>
+              <td>2&ndash;4 MB</td>
+              <td>Moderate</td>
+              <td>No</td>
+              <td>Program code, persistent data</td>
+            </tr>
+            <tr>
+              <td>RTC Memory</td>
+              <td>8&ndash;16 KB</td>
+              <td>Fast</td>
+              <td>No (in sleep)</td>
+              <td>State preservation across sleep</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">A developer writes code that logs sensor data to flash memory every 100 milliseconds. After a few weeks, the device starts corrupting data. What is the most likely cause?</p>
+        <ul class="quiz-options">
+          <li>The SRAM overflowed due to too many variables</li>
+          <li data-correct>Flash memory has a limited number of write cycles and was worn out</li>
+          <li>The Wi-Fi radio interfered with the flash memory controller</li>
+          <li>The CPU overheated from excessive write operations</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">Flash memory uses floating-gate transistors with a finite write endurance, typically under 10<sup>6</sup> write cycles. At 10 writes per second, that limit can be reached in about 27 hours. The correct approach is to buffer data in SRAM and write to flash in larger, less frequent batches, or use an SD card with wear-leveling for frequent writes.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 3: Embedded Operating Systems
+           ============================================================ -->
+      <h2 id="embedded-operating-systems">Embedded Operating Systems</h2>
+
+      <p class="lead">
+        The simplest way to program a microcontroller is the approach you already know from Arduino: write a <code>setup()</code> function that runs once, then a <code>loop()</code> function that runs forever. This is <span class="key-term" data-note-id="note-bare-metal">bare-metal programming</span> &mdash; your code runs directly on the hardware with no operating system in between. There is a single thread of execution, no scheduler, no task switching. The processor simply runs your code top to bottom, then loops back to the start. For blinking an LED or reading a single sensor, bare-metal programming is perfectly adequate.
+      </p>
+<aside class="margin-note" id="note-bare-metal">Programming a microcontroller without an operating system. The program runs in a single loop directly on the hardware, with no scheduler, task management, or abstraction layers.</aside>
+
+      <p>
+        But what happens when your IoT device needs to do multiple things at once? Imagine a smart environmental monitor that must read a temperature sensor, update an OLED display, check for button presses, send data over MQTT, and trigger an alarm if the temperature exceeds a threshold &mdash; all seemingly simultaneously. In a bare-metal approach, you would need to carefully interleave all these operations in your loop, making sure that no single operation takes so long that the others are starved. This quickly becomes fragile and difficult to maintain. What you really want is a way to define separate <strong>tasks</strong> that run independently, with the system managing the scheduling and context switching between them.
+      </p>
+
+      <p>
+        This is exactly what an <strong>embedded operating system</strong> provides. The most widely used is <span class="key-term" data-note-id="note-freertos">FreeRTOS</span>, a real-time operating system designed specifically for the resource constraints of embedded microcontrollers. FreeRTOS is lightweight enough to run on processors with as little as a few kilobytes of RAM, yet it provides the essential services that make complex IoT applications manageable: task creation and scheduling, priority-based preemption, synchronization primitives, and inter-task communication.
+      </p>
+<aside class="margin-note" id="note-freertos">Free Real-Time Operating System &mdash; a widely-used RTOS for embedded microcontrollers that provides task scheduling, synchronization, and inter-task communication with minimal resource overhead.</aside>
+
+      <p>
+        In FreeRTOS, a <strong>task</strong> is an independent thread of execution, created with the <code>xTaskCreate()</code> function. You give each task a function to execute, a name for debugging, a stack size, and a priority from 0 to 24 (where higher numbers mean higher priority). The <strong>scheduler</strong> then decides which task gets CPU time based on two mechanisms: <strong>priority-based preemption</strong>, where a higher-priority task that becomes ready will immediately interrupt a lower-priority task, and <strong>round-robin time slicing</strong>, where tasks of equal priority take turns in fixed-length time slices.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">C &mdash; FreeRTOS Task Creation</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>// Create a task that reads temperature every 2 seconds
+void sensorTask(void *pvParameters) {
+    while (1) {
+        float temp = readTemperature();
+        printf("Temperature: %.1f C\n", temp);
+        vTaskDelay(pdMS_TO_TICKS(2000)); // Sleep for 2 seconds
+    }
+}
+
+// Create a task that updates the display every 500ms
+void displayTask(void *pvParameters) {
+    while (1) {
+        updateOLED();
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+}
+
+void app_main() {
+    // Priority 2 for sensor, priority 1 for display
+    xTaskCreate(sensorTask, "Sensor", 2048, NULL, 2, NULL);
+    xTaskCreate(displayTask, "Display", 2048, NULL, 1, NULL);
+}</code></pre>
+      </div>
+
+      <p>
+        FreeRTOS also supports two scheduling models. In <strong>cooperative scheduling</strong>, tasks voluntarily yield control by calling <code>taskYIELD()</code> or <code>vTaskDelay()</code>. The scheduler only switches tasks when the running task explicitly gives up the CPU. This is simpler to reason about &mdash; your task will never be interrupted mid-computation &mdash; but it requires discipline: a task that forgets to yield will starve all other tasks indefinitely.
+      </p>
+
+      <p>
+        In <strong>preemptive scheduling</strong>, the scheduler can interrupt a running task at any time if a higher-priority task becomes ready, or when a task's time slice expires (for equal-priority round-robin scheduling). Most real-world IoT applications use preemptive scheduling because it ensures that time-critical tasks (like processing a button press or handling a network interrupt) are never blocked by a lower-priority task that happens to be in the middle of a long computation. The cost is that your code must be prepared for interruption at any point, which is why synchronization primitives like mutexes become essential.
+      </p>
+
+      <!-- ============================================================
+           Section 4: Concurrency & Threads
+           ============================================================ -->
+      <h2 id="concurrency-and-threads">Concurrency &amp; Threads</h2>
+
+      <p class="lead">
+        Before we dive deeper into the synchronization tools that FreeRTOS provides, it is worth stepping back to understand the broader concepts of concurrency and parallelism &mdash; because they are foundational to the art of building distributed systems, and their implications extend far beyond embedded programming. As one of the guiding principles of this course puts it: &ldquo;The art of designing distributed systems is all about mastering different tools and techniques for concurrency and parallelism.&rdquo;
+      </p>
+
+      <p>
+        <strong>Parallelism</strong> means multiple tasks running at the same time on multiple processor cores. The ESP32's dual-core Xtensa CPU can literally execute two tasks simultaneously, one on each core. <strong>Concurrency</strong> is a broader concept: multiple tasks making progress together, whether through true simultaneous execution or through interleaved execution on a single core. A single-core processor can still achieve concurrency by rapidly switching between tasks, giving the illusion that they are running in parallel. The distinction matters because the programming challenges &mdash; race conditions, deadlocks, resource contention &mdash; arise from concurrency itself, not just from parallelism.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            {
+              title: 'Parallelism',
+              items: [
+                'Multiple cores execute simultaneously',
+                'True simultaneous execution',
+                'Best for CPU-bound tasks',
+                'Heavy computation, math',
+                'ESP32 dual-core example'
+              ]
+            },
+            {
+              title: 'Concurrency',
+              items: [
+                'Tasks make progress together',
+                'May be interleaved on 1 core',
+                'Best for I/O-bound tasks',
+                'Network, disk, sensor waits',
+                'FreeRTOS task switching'
+              ]
+            },
+            { title: 'Parallelism vs Concurrency' }
+          );
+        </script>
+        <figcaption>Figure 12.5 &mdash; Parallelism involves true simultaneous execution on multiple cores; concurrency involves tasks making progress together, even on a single core.</figcaption>
+      </div>
+
+      <p>
+        The distinction between <strong>CPU-bound</strong> and <strong>I/O-bound</strong> tasks is essential for choosing the right concurrency strategy. CPU-bound tasks spend most of their time doing computation &mdash; crunching numbers, running machine learning inference, processing image data. These tasks benefit most from parallelism: putting them on separate cores so they can compute simultaneously. I/O-bound tasks, by contrast, spend most of their time waiting &mdash; waiting for a network response, waiting for a sensor reading, waiting for data from a serial port. These tasks benefit from concurrency: while one task waits for I/O, another task can use the CPU productively. In IoT systems, most tasks are I/O-bound, which is why concurrency (even on a single core) provides such dramatic improvements in responsiveness.
+      </p>
+
+      <p>
+        There is also an important distinction between <strong>blocking</strong> and <strong>non-blocking</strong> operations. A blocking operation does not return control to the caller until it completes &mdash; if you call a function that reads from a network socket and no data is available, your task just sits there, frozen, until data arrives. A non-blocking operation returns immediately, even if the work is not done yet; your code continues executing and checks back later for the result. Non-blocking approaches require background mechanisms to handle completion: an OS scheduler (as in FreeRTOS), an event loop (as in Python's <code>asyncio</code>), or an interrupt-driven mechanism (ISRs). FreeRTOS uses both approaches &mdash; launching a task is non-blocking (the task runs in the background), but calling a regular function within a task is blocking (it runs synchronously).
+      </p>
+
+      <p>
+        Why go to all this trouble with multiple threads? The benefits are real and tangible. Parallelism gives you <strong>speedup and scalability</strong> &mdash; distributing work across cores. Concurrency gives you <strong>responsiveness</strong> &mdash; your device can respond to a button press instantly, even while it is in the middle of sending data over the network. It gives you <strong>modularity</strong> &mdash; you can write each task as a self-contained unit, making the code easier to understand and maintain. And it lets you <strong>prioritize</strong> time-sensitive tasks, ensuring that safety-critical operations always get CPU time when they need it.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Concurrency Across Languages</div>
+        <p>
+          Concurrency is not unique to FreeRTOS. In <strong>C</strong>, the POSIX threads (pthreads) library provides threading. <strong>C++</strong> offers <code>std::thread</code>. <strong>Python</strong> provides <code>threading</code>, <code>asyncio</code>, and <code>multiprocessing</code>. <strong>Java</strong> has <code>Thread</code> and <code>Executors</code>. <strong>Go</strong> uses goroutines and channels. <strong>Rust</strong> takes a unique approach with compile-time race condition detection, calling it &ldquo;fearless concurrency.&rdquo; The concepts are universal; only the syntax and safety guarantees differ.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 5: Thread Synchronization
+           ============================================================ -->
+      <h2 id="thread-synchronization">Thread Synchronization</h2>
+
+      <p class="lead">
+        Concurrency gives us power, but it also gives us peril. When multiple threads access the same shared resource &mdash; a global variable, a hardware peripheral, a data structure &mdash; without coordination, the results can be unpredictable and incorrect. This is the problem of <strong>race conditions</strong>, and it is one of the most subtle and dangerous bugs in concurrent programming.
+      </p>
+
+      <p>
+        Consider a simple example: two FreeRTOS tasks sharing a global counter variable. One task increments the counter; the other decrements it. If the counter starts at zero and each task runs a thousand times, you would expect the counter to end at zero. But without synchronization, the actual result is unpredictable. The problem is that incrementing a variable is not an atomic operation &mdash; it involves reading the current value, adding one, and writing the result back. If the incrementer reads the value (say, 5), but then the scheduler switches to the decrementer before the incrementer can write back, the decrementer also reads 5, subtracts one and writes 4, and then the incrementer resumes and writes 6. One decrement operation was lost. Run this scenario a thousand times with unpredictable scheduling, and the final value could be anything.
+      </p>
+
+      <p>
+        You might think a simple &ldquo;busy&rdquo; flag could solve this &mdash; check a flag before accessing the variable, set it while you are working, clear it when done. But this does not work either, because checking and setting the flag is itself not atomic. Two tasks can both see the flag as &ldquo;free&rdquo; at the same instant and both proceed to access the shared resource.
+      </p>
+
+      <p>
+        The correct solution is a <span class="key-term" data-note-id="note-mutex">mutex</span> (mutual exclusion lock). A mutex is a synchronization primitive whose lock and unlock operations are <strong>atomic</strong> &mdash; they happen completely or not at all, with no possibility of interruption. When a task wants to access a shared resource, it <strong>takes (locks)</strong> the mutex. If the mutex is already locked by another task, the requesting task <strong>blocks (waits)</strong> until the mutex is released. When the task is done with the shared resource, it <strong>gives (unlocks)</strong> the mutex, allowing another waiting task to proceed. A key property of mutexes is <strong>ownership</strong>: only the thread that took the mutex is allowed to give it back.
+      </p>
+<aside class="margin-note" id="note-mutex">Mutual Exclusion lock &mdash; a synchronization primitive that ensures only one thread can access a shared resource at a time. Its take (lock) and give (unlock) operations are atomic.</aside>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">C &mdash; FreeRTOS Mutex Example</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>SemaphoreHandle_t counterMutex;
+int sharedCounter = 0;
+
+void incrementTask(void *pvParameters) {
+    while (1) {
+        // Take the mutex (block if already taken)
+        xSemaphoreTake(counterMutex, portMAX_DELAY);
+
+        sharedCounter++;  // Safe: only one task can be here
+
+        // Give the mutex back
+        xSemaphoreGive(counterMutex);
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+void app_main() {
+    counterMutex = xSemaphoreCreateMutex();
+    xTaskCreate(incrementTask, "Incrementer", 2048, NULL, 1, NULL);
+    // ... create decrementer task similarly
+}</code></pre>
+      </div>
+
+      <p>
+        FreeRTOS also provides <strong>binary semaphores</strong>, which look similar to mutexes but serve a different purpose. The key difference is that a binary semaphore can be &ldquo;given&rdquo; by a thread that did not &ldquo;take&rdquo; it &mdash; there is no ownership requirement. This makes semaphores ideal for <strong>signaling between tasks</strong>: one task can wait (take) on a semaphore, and another task (or an interrupt handler) can signal (give) the semaphore to wake the waiting task. Think of a mutex as a lock on a bathroom door (whoever enters must be the one to unlock it) and a semaphore as a tap on the shoulder (anyone can tap you to signal that something is ready).
+      </p>
+
+      <p>
+        For more complex scenarios, FreeRTOS offers <strong>counting semaphores</strong>, which maintain an integer count and allow up to K tasks to hold the semaphore simultaneously. This is useful when you have a limited resource pool &mdash; for example, allowing at most two tasks to use a DMA channel at the same time. You create a counting semaphore with an initial count of K, and each task that takes the semaphore decrements the count. When the count reaches zero, subsequent tasks must wait. When a task gives the semaphore back, the count increments and a waiting task can proceed.
+      </p>
+
+      <p>
+        Another essential tool for inter-task communication is the <strong>message queue</strong>. In the producer-consumer pattern &mdash; one of the most fundamental patterns in concurrent programming &mdash; some tasks produce data and others consume it. If the consumer is busy when new data arrives, the data is stored in a queue rather than being dropped. This is directly analogous to the pub/sub message queue at an MQTT broker &mdash; producers post messages, consumers retrieve them at their own pace, and the queue buffers the difference in their rates. FreeRTOS queues enable <strong>asynchronous communication</strong> between tasks, completely decoupling the rate at which data is produced from the rate at which it is consumed. A sensor task might push a temperature reading to a queue every 2 seconds, while the network task pulls from the queue every 10 seconds, sending a batch of 5 readings at once to reduce radio transmissions and save power.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createStateDiagram(
+            [
+              { label: 'Ready', x: 15, y: 50, initial: true, color: 'var(--accent-teal)' },
+              { label: 'Running', x: 50, y: 20, color: 'var(--accent-cardinal)' },
+              { label: 'Blocked', x: 85, y: 50, color: '#D97706' },
+              { label: 'Suspended', x: 50, y: 80, color: '#7C3AED' }
+            ],
+            [
+              { from: 0, to: 1, label: 'Scheduler selects' },
+              { from: 1, to: 0, label: 'Preempted / yield' },
+              { from: 1, to: 2, label: 'Wait (mutex/queue)' },
+              { from: 2, to: 0, label: 'Event occurs' },
+              { from: 1, to: 3, label: 'vTaskSuspend()' },
+              { from: 3, to: 0, label: 'vTaskResume()' }
+            ],
+            { title: 'FreeRTOS Task State Machine' }
+          );
+        </script>
+        <figcaption>Figure 12.6 &mdash; FreeRTOS task states. A task moves from Ready to Running when selected by the scheduler, and can be Blocked (waiting for a resource) or Suspended (explicitly paused).</figcaption>
+      </div>
+
+      <div class="callout callout-warning">
+        <div class="callout-title">Beware of Deadlocks</div>
+        <p>
+          When multiple tasks use multiple mutexes, a deadly pattern can emerge. Imagine Task 1 takes Mutex A, then tries to take Mutex B. Simultaneously, Task 2 takes Mutex B, then tries to take Mutex A. Both tasks are now waiting for a lock held by the other &mdash; neither can proceed, and the system freezes forever. This is a <strong>deadlock</strong>, a classic problem in concurrent programming. The standard prevention strategy is <strong>consistent lock ordering</strong>: always acquire mutexes in the same order (e.g., always take A before B), so circular dependencies cannot form.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">A FreeRTOS application has an interrupt handler (ISR) that needs to wake up a processing task when new sensor data is available. Should the ISR use a mutex or a binary semaphore to signal the task?</p>
+        <ul class="quiz-options">
+          <li>A mutex, because it guarantees exclusive access to the sensor data</li>
+          <li data-correct>A binary semaphore, because an ISR can &ldquo;give&rdquo; a semaphore without having &ldquo;taken&rdquo; it first</li>
+          <li>A counting semaphore with count 1, which is identical to a mutex</li>
+          <li>Either will work &mdash; mutexes and semaphores are interchangeable</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">A <strong>binary semaphore</strong> is the correct choice. Mutexes have an ownership requirement &mdash; the same task that takes the mutex must give it back. An ISR is not a task and cannot &ldquo;own&rdquo; a mutex. A binary semaphore has no ownership requirement, so the ISR can give (signal) it to wake up a task that is waiting (taking) on it. This is the standard FreeRTOS pattern for ISR-to-task signaling.</p>
+        </div>
+      </details>
+
+      <div class="info-box">
+        <h4>Hands-On: Wokwi ESP32 Simulations</h4>
+        <p>Try these interactive Wokwi simulations to see FreeRTOS concurrency primitives in action on a simulated ESP32:</p>
+        <ul>
+          <li><a href="https://wokwi.com/projects/426341469173227521" target="_blank">Race Condition Demo</a> &mdash; two tasks increment/decrement a shared variable without protection</li>
+          <li><a href="https://wokwi.com/projects/426342172431209473" target="_blank">Mutex Example</a> &mdash; fixing the race condition with a mutual exclusion lock</li>
+          <li><a href="https://wokwi.com/projects/426344200225343489" target="_blank">Binary Semaphore</a> &mdash; signaling between tasks without ownership constraints</li>
+          <li><a href="https://wokwi.com/projects/426344815998518273" target="_blank">Counting Semaphore</a> &mdash; limiting concurrent access to a shared resource pool</li>
+          <li><a href="https://wokwi.com/projects/426345678913688577" target="_blank">Message Queue</a> &mdash; producer-consumer pattern with asynchronous inter-task communication</li>
+          <li><a href="https://wokwi.com/projects/426465037513124865" target="_blank">Smart Environmental Monitor</a> &mdash; a complete multi-task system combining sensors, MQTT, mutex, and queues</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 6: Inter-Chip Serial Communication
+           ============================================================ -->
+      <h2 id="inter-chip-communication">Inter-Chip Serial Communication</h2>
+
+      <p class="lead">
+        Inside every IoT device, the microcontroller needs to talk to its peripherals &mdash; the sensors, displays, memory chips, and radio modules that surround it on the circuit board. These conversations happen over serial communication protocols: standardized ways of sending bits one at a time over copper traces. Three protocols dominate the embedded world, each with its own tradeoffs, and knowing when to use which one is an essential embedded design skill.
+      </p>
+
+      <p>
+        <strong>UART</strong> (Universal Asynchronous Receiver/Transmitter) is the simplest of the three. As its name implies, UART is <em>asynchronous</em> &mdash; there is no shared clock signal between the sender and receiver. Instead, both sides agree on a <strong>baud rate</strong> (common values include 9600, 19200, and 115200 bits per second) and use precise timing to determine when each bit starts and ends. Data is sent one byte at a time, framed by a start bit, an optional parity bit for error detection, and one or two stop bits. The lack of a clock signal makes UART simple and cheap (just two wires: TX and RX), but it limits the communication to two devices (point-to-point) and introduces a greater risk of misalignment at higher speeds.
+      </p>
+
+      <p>
+        <strong>I2C</strong> (Inter-Integrated Circuit) takes a different approach. It is <em>synchronous</em>, using a shared clock line (SCL) alongside a data line (SDA) &mdash; just two wires total. The clock eliminates timing ambiguity, and I2C supports multiple devices on the same bus, each identified by a unique address. A controller (typically the microcontroller) initiates communication by sending an address, and the target device responds. Speeds range from 10 to 400 kbps. I2C is half-duplex (data flows in one direction at a time) and is widely used for connecting sensors, EEPROMs, and small displays to a microcontroller. If you have ever wired up a temperature sensor or an OLED screen to an Arduino, you have almost certainly used I2C.
+      </p>
+
+      <p>
+        <strong>SPI</strong> (Serial Peripheral Interface) is the speed champion. It is synchronous and <em>full-duplex</em> &mdash; data can flow in both directions simultaneously, using separate lines for data-in (MISO) and data-out (MOSI), plus a clock line (SCLK) and a chip-select line (CS) for each device. Speeds of 10 Mbps and beyond are common. The cost of that speed is wiring complexity: SPI requires more physical connections than UART or I2C, and each additional device needs its own chip-select line. SPI is the protocol of choice for high-speed peripherals like SD cards, TFT displays, and flash memory chips.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createMatrixDiagram(
+            ['UART', 'I2C', 'SPI'],
+            ['Clocking', 'Duplex', 'Speed', 'Wires', 'Multi-Device'],
+            [
+              ['Asynchronous', 'Full', 'Moderate', '2 (TX, RX)', 'No (point-to-point)'],
+              ['Synchronous', 'Half', '10-400 kbps', '2 (SCL, SDA)', 'Yes (addressable)'],
+              ['Synchronous', 'Full', '10+ Mbps', '4+ (MOSI, MISO...)', 'Yes (chip select)']
+            ],
+            { title: 'Serial Protocol Comparison', cellWidth: 110, labelWidth: 70 }
+          );
+        </script>
+        <figcaption>Figure 12.7 &mdash; Comparison of the three dominant inter-chip serial protocols. Each trades off simplicity, speed, and multi-device support differently.</figcaption>
+      </div>
+
+      <p>
+        In practice, most IoT devices use all three protocols simultaneously. The ESP32, for example, has dedicated hardware for UART, I2C, and SPI, allowing it to communicate with a GPS module via UART, a humidity sensor via I2C, and an SD card via SPI, all at the same time. The choice of protocol for each peripheral is usually determined by the peripheral manufacturer &mdash; you use whichever protocol the sensor or module supports. When you have a choice, the rule of thumb is: UART for simple point-to-point links with modest speed requirements, I2C when you need multiple devices on a compact two-wire bus, and SPI when speed is paramount and you can afford the extra wiring.
+      </p>
+
+      <!-- ============================================================
+           Section 7: Motors & Actuators
+           ============================================================ -->
+      <h2 id="motors-and-actuators">Motors &amp; Actuators</h2>
+
+      <p class="lead">
+        Sensors let IoT devices perceive the world; <strong>actuators</strong> let them change it. An actuator takes a digital signal and produces a physical effect &mdash; motion, heat, light, sound. Among the most important actuators are motors, and understanding the different types of motors is essential for anyone building IoT devices that interact with the physical world, from robotic arms to smart blinds to delivery drones.
+      </p>
+
+      <p>
+        The simplest motor is the <strong>brushed DC motor</strong>. Inside, a mechanical commutator and carbon brushes switch current through coils on a rotating armature. The coil experiences a downward force on one side and an upward force on the other, creating rotation. Multiple coils on different commutator segments ensure steady torque throughout each revolution. The torque is proportional to the armature current, and the speed is roughly proportional to the applied voltage. The downside of brushed motors is mechanical wear: the brushes rub against the commutator, generating friction, heat, and carbon dust. They eventually wear out.
+      </p>
+
+      <p>
+        Controlling a brushed DC motor requires an <strong>H-bridge</strong> &mdash; a circuit configuration using four transistor switches arranged in an H pattern. By activating different pairs of switches, you control which direction current flows through the motor: close the top-left and bottom-right switches for forward, close the top-right and bottom-left switches for reverse. Adding <strong>PWM</strong> (pulse-width modulation) to the H-bridge gives you speed control: by rapidly switching the motor on and off at different duty cycles, you control the average power delivered. A 50% duty cycle delivers half the average voltage, giving roughly half speed. The H-bridge is one of the most fundamental circuits in embedded hardware, and dedicated H-bridge ICs like the L293D and L298N make it easy to drive motors from a microcontroller.
+      </p>
+
+      <p>
+        <strong>Brushless DC motors (BLDC)</strong> eliminate the wear problem by moving the magnets to the rotor and keeping the current-carrying windings on the stationary stator. Since there are no brushes, there is no friction-related wear and tear. Commutation is achieved electronically rather than mechanically: an Electronic Speed Controller (ESC) switches the phase currents based on rotor position. BLDC motors are more efficient and longer-lasting than brushed motors, but they are more complex and expensive to control. Outrunner configurations create more torque at lower speeds, while inrunner configurations spin faster. You will find BLDC motors in drones, electric vehicles, hard drives, and industrial actuators.
+      </p>
+
+      <p>
+        <strong>Stepper motors</strong> occupy a completely different niche. Instead of continuous rotation, a stepper motor advances in discrete angular steps &mdash; typically 1.8 degrees per step, or 200 steps per full revolution. Each electrical pulse energizes the next stator phase, pulling the toothed rotor into its next stable position. This makes stepper motors exceptional for precise positioning, start-stop motion, and very low speeds. They provide strong <strong>holding torque</strong> at zero speed (they resist being moved when energized), which is why 3D printers and CNC machines rely on them. The trade-offs are that steppers lose torque at higher speeds, run warm at standstill (because current flows even when not moving), and are noisier and less efficient than BLDC motors.
+      </p>
+
+      <p>
+        <strong>Servo motors</strong> combine a motor (brushed or BLDC), a feedback sensor (encoder or potentiometer), and a controller into a closed-loop system that can precisely regulate position, velocity, or torque. The controller uses algorithms like PID (Proportional-Integral-Derivative) and FOC (Field-Oriented Control) to drive the motor to a commanded angle or speed and hold it there even under varying loads. Servos excel at smooth motion, fast transients, and precise positioning, making them the standard choice for robotic arms, gimbal stabilizers, and industrial automation. Their disadvantage is cost and complexity: they require tuning, and the motor's inertia must be matched to the load.
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Motor Type</th>
+              <th>Mechanism</th>
+              <th>Strengths</th>
+              <th>Applications</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Brushed DC</td>
+              <td>Mechanical commutation</td>
+              <td>Simple, cheap, easy control</td>
+              <td>Robots, toys, fans, pumps</td>
+            </tr>
+            <tr>
+              <td>BLDC</td>
+              <td>Electronic commutation (ESC)</td>
+              <td>No wear, efficient, long life</td>
+              <td>Drones, EVs, hard drives</td>
+            </tr>
+            <tr>
+              <td>Stepper</td>
+              <td>Discrete step advancement</td>
+              <td>Precise positioning, holding torque</td>
+              <td>3D printers, CNC, cameras</td>
+            </tr>
+            <tr>
+              <td>Servo</td>
+              <td>Closed-loop (PID/FOC)</td>
+              <td>Smooth motion, precise control</td>
+              <td>Robotic arms, gimbals</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">You are designing a drone that needs efficient, long-lasting motors with no mechanical wear. Which motor type is the best choice?</p>
+        <ul class="quiz-options">
+          <li>Brushed DC &mdash; simplest and cheapest</li>
+          <li data-correct>BLDC (Brushless DC) &mdash; no brush wear, efficient, used in drones</li>
+          <li>Stepper &mdash; precise positioning at each step</li>
+          <li>Servo &mdash; best for closed-loop position control</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>BLDC motors</strong> are the standard choice for drones. They eliminate mechanical brush wear, provide high efficiency and long life, and can be precisely controlled with an Electronic Speed Controller (ESC). Stepper motors lack the continuous high-speed rotation needed for propellers, and servos add unnecessary complexity for a propulsion application.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 8: Putting It All Together
+           ============================================================ -->
+      <h2 id="putting-it-together">Putting It All Together</h2>
+
+      <p class="lead">
+        To see how all of these concepts &mdash; SoC architecture, FreeRTOS multitasking, synchronization primitives, serial communication, and sensors &mdash; come together in practice, consider a <strong>smart environmental monitor</strong> built on the ESP32. This is the kind of project that separates someone who understands individual components from someone who can build a complete, reliable IoT system.
+      </p>
+
+      <p>
+        The smart environmental monitor reads temperature and humidity from a DHT22 sensor (connected via a single GPIO pin), displays readings on an OLED screen (connected via I2C), monitors for new temperature highs and triggers an alarm, publishes data to a remote server via MQTT (using the ESP32's Wi-Fi), and responds to a physical button press to clear the alarm and reset the display. Each of these responsibilities involves different hardware interfaces and different timing requirements, making it a perfect demonstration of why multitasking matters.
+      </p>
+
+      <p>
+        Implementing this as a bare-metal Arduino sketch would be a nightmare of interleaved state machines. If the MQTT publish takes 200 milliseconds to complete (waiting for the network round trip), the button would be unresponsive during that entire time. If the sensor reading takes 50 milliseconds, the display refresh would stutter. With FreeRTOS, each concern becomes a separate task: a sensor reading task (with a mutex protecting the shared temperature data), an MQTT publishing task (using a queue to receive data from the sensor task), a display update task, and a button handler (signaled by a binary semaphore from a GPIO interrupt). The tasks communicate through queues and synchronize through mutexes and semaphores, exactly as we have described. Each task has its own priority, its own stack, and its own clear responsibility.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'Sensor Task', color: 'var(--accent-cardinal)' },
+            { label: 'Mutex Lock', color: '#7C3AED' },
+            { label: 'Shared Data', color: 'var(--accent-gold)' },
+            { label: 'Queue', color: '#7C3AED' },
+            { label: 'MQTT Task', color: 'var(--accent-teal)' }
+          ], { title: 'Task Communication Pipeline', boxWidth: 110, arrowLen: 36 });
+        </script>
+        <figcaption>Figure 12.8 &mdash; Data flows from the sensor task through a mutex-protected shared variable and a queue to the MQTT publishing task, demonstrating FreeRTOS inter-task communication.</figcaption>
+      </div>
+
+      <p>
+        The architecture of this system illustrates a pattern you will see again and again in IoT development: producers and consumers connected by queues, with shared state protected by mutexes. The sensor task <em>produces</em> data; the MQTT task <em>consumes</em> it. The queue buffers the difference in their rates &mdash; the sensor might read every 2 seconds, while MQTT publishes every 5. The mutex ensures that the display task can safely read the latest temperature without the sensor task overwriting it mid-read. And the binary semaphore from the button interrupt ensures that the alarm-clearing logic runs immediately when the user presses the button, regardless of what other tasks are doing.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Concurrency with asyncio</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import asyncio
+
+async def read_sensor():
+    """Simulate reading a temperature sensor every 2 seconds."""
+    while True:
+        temp = 22.5  # Simulated reading
+        print(f"Sensor: {temp}°C")
+        await asyncio.sleep(2)
+
+async def publish_data():
+    """Simulate publishing data to MQTT every 5 seconds."""
+    while True:
+        print("Publishing to MQTT broker...")
+        await asyncio.sleep(5)
+
+async def check_button():
+    """Simulate checking for button presses every 100ms."""
+    while True:
+        # Non-blocking check — yields to other coroutines
+        await asyncio.sleep(0.1)
+
+async def main():
+    # Run all tasks concurrently using asyncio.gather
+    # Each coroutine yields at 'await', allowing others to run
+    await asyncio.gather(
+        read_sensor(),
+        publish_data(),
+        check_button()
+    )
+
+# Start the event loop
+asyncio.run(main())</code></pre>
+      </div>
+
+      <p>
+        The same concurrency patterns work in Python using <code>asyncio</code>, which is particularly well-suited for massive I/O-bound network concurrency. In Python, <code>async</code> functions (coroutines) yield control at every <code>await</code> point, allowing the event loop to run other coroutines. This approach is used extensively in IoT gateway applications, web servers (FastAPI, aiohttp), chat applications, and distributed computing systems. Because coroutines are not preempted mid-execution (they yield voluntarily at <code>await</code>), many of the thread-safety issues that plague multi-threaded code simply do not arise. The trade-off is that a CPU-bound coroutine that does heavy computation without awaiting will block the entire event loop &mdash; for CPU-bound parallelism in Python, you would reach for the <code>multiprocessing</code> module instead.
+      </p>
+
+      <div class="callout callout-history">
+        <div class="callout-title">The ESP32: From Shanghai to Everywhere</div>
+        <p>
+          The ESP32 was developed by Espressif Systems, a semiconductor company founded in Shanghai, China, in 2008. Its predecessor, the ESP8266, was originally marketed as a simple Wi-Fi module for Arduino boards. But the maker community quickly discovered that the ESP8266 was a capable microcontroller in its own right, and the demand for a more powerful successor led to the ESP32. Released in 2016, the ESP32 offered dual cores, Bluetooth alongside Wi-Fi, more GPIO pins, and hardware support for cryptographic operations. Its combination of capability, connectivity, and cost (often under $5 for a development board) made it one of the most transformative chips in IoT history, enabling a generation of connected devices that would have been economically impossible just a decade earlier.
+        </p>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Worked Example: Battery Lifetime Estimation</div>
+        <p>
+          An ESP32-based soil moisture sensor runs on a 3000 mAh lithium battery. It operates in a duty cycle: wakes up for 2 seconds to read the sensor and transmit data (drawing 160 mA), then sleeps for 298 seconds (drawing 10 &mu;A). What is the expected battery life?
+        </p>
+        <p><strong>Step 1: Calculate average current.</strong></p>
+        <p>
+          Duty cycle = 2 / 300 = 0.67%.<br>
+          I<sub>avg</sub> = (2 &times; 160 mA + 298 &times; 0.01 mA) / 300 = (320 + 2.98) / 300 &asymp; <strong>1.077 mA</strong>.
+        </p>
+        <p><strong>Step 2: Calculate battery life.</strong></p>
+        <p>
+          Lifetime = 3000 mAh / 1.077 mA &asymp; <strong>2,785 hours &asymp; 116 days</strong>.
+        </p>
+        <p>
+          <strong>Key insight:</strong> Even though the active current (160 mA) is 16,000&times; higher than sleep current (0.01 mA), the duty cycle is so low that the average current is just barely above 1 mA. Increasing sleep time from 298s to 598s (10-minute cycle) would nearly halve the average current and double battery life to ~230 days.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Design Decision</summary>
+        <p class="quiz-question">You are designing a battery-powered temperature logger with a 2000 mAh battery. The device draws 120 mA when active and 5 &mu;A when sleeping. You need at least 1 year of battery life. What is the maximum duty cycle (% of time active) you can afford?</p>
+        <ul class="quiz-options">
+          <li>1.0%</li>
+          <li>0.5%</li>
+          <li data-correct>0.19%</li>
+          <li>0.01%</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">1 year = 8,760 hours. Required average current = 2000 mAh / 8760 h &asymp; 0.228 mA. Let d = duty cycle fraction: I<sub>avg</sub> = d &times; 120 + (1&minus;d) &times; 0.005 = 0.228. Solving: d &asymp; 0.00189, or about <strong>0.19%</strong>. In a 5-minute cycle (300 seconds), that is roughly 0.57 seconds of active time. This shows why aggressive duty cycling and fast wake-measure-transmit-sleep patterns are essential for battery-powered IoT.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 9: Looking Ahead
+           ============================================================ -->
+      <h2 id="looking-ahead">Looking Ahead</h2>
+
+      <p class="lead">
+        In this chapter, we have journeyed deep into the hardware and software that gives an IoT device its capabilities. We started with the System-on-Chip &mdash; the remarkable integration of processors, memory, radios, and peripherals onto a single piece of silicon. We explored the ARM architecture that powers most embedded devices and the ESP32 platform that has made capable IoT development accessible to everyone. We learned how embedded operating systems like FreeRTOS transform a microcontroller into a multitasking system, and we confronted the challenges of concurrent programming: race conditions, mutexes, semaphores, queues, and deadlocks. We examined the serial communication protocols that let chips talk to each other on a circuit board, and we surveyed the motor types that let IoT devices act on the physical world.
+      </p>
+
+      <p>
+        The key insight from this chapter is that IoT devices are not just sensors bolted onto a network connection. They are complete computer systems &mdash; with processors, memory hierarchies, operating systems, and all the complexity that implies. The difference between an IoT device and a laptop is not a difference in kind, but a difference in constraints. The IoT programmer works with less memory, less power, and fewer cycles, but the fundamental challenges are the same: managing concurrency, preventing race conditions, choosing the right communication protocol, and designing systems that are reliable over long periods of unattended operation.
+      </p>
+
+      <p>
+        With this foundation in embedded hardware and concurrency, we are now ready to tackle a question that arises naturally when IoT devices gather data from the physical world: <strong>how do we make sense of that data?</strong> The next chapter turns to signal processing and control &mdash; the mathematical techniques that transform raw sensor readings into actionable insights and enable devices to respond intelligently to changes in their environment. From filtering noisy signals to implementing PID control loops, signal processing is where the &ldquo;smart&rdquo; in smart devices truly comes from.
+      </p>
+
+      <p>
+        The embedded systems knowledge you have gained here will be directly relevant. Understanding memory constraints helps you choose the right signal processing algorithms &mdash; you cannot run a 1024-point FFT on a Cortex-M0 with 8 KB of RAM. Understanding concurrency helps you run signal processing algorithms alongside data acquisition and communication tasks without one blocking the other. And understanding the hardware &mdash; from ADC resolution to timer precision to the differences between SRAM and flash &mdash; helps you appreciate both the possibilities and the limitations of processing data at the edge, right where it is generated.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Explain the difference between a microcontroller (MCU) and a system-on-chip (SoC)</li>
+          <li>Choose between I2C, SPI, and UART for a given inter-chip communication need</li>
+          <li>Describe how an RTOS scheduler manages multiple tasks with different priorities</li>
+          <li>Diagnose a race condition in concurrent code and fix it with a mutex or semaphore</li>
+          <li>Calculate expected battery life given active/sleep currents and duty cycle percentages</li>
+        </ul>
+      </div>
+
+      <!-- Chapter Navigation -->
+      <nav class="chapter-nav">
+        <a href="ch11-sensors-actuators.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous Chapter</span>
+          <span class="chapter-nav-title">Sensors, ADC &amp; Actuators</span>
+        </a>
+        <a href="ch13-signal-processing.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">Signal Processing &amp; Control</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

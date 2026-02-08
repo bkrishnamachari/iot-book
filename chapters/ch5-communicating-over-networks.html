@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 5: Communicating Over Networks - The Internet of Things</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#tcp-vs-udp">TCP vs UDP</a></li>
+        <li><a href="#socket-api">The Socket API</a></li>
+        <li><a href="#netcat">Your First Network Programs with netcat</a></li>
+        <li><a href="#web-server-from-scratch">Building a Web Server from Scratch</a></li>
+        <li><a href="#linux-http-tools">Linux HTTP Tools</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 5</span>
+        <h1>Communicating Over Networks</h1>
+        <p class="chapter-subtitle">From transport protocols to socket programming &mdash; how applications actually send and receive data across the Internet, and how you can build networked programs from scratch.</p>
+        <div class="chapter-meta">
+          <span>Based on Lecture 5</span>
+          <span>~20 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 4 (five-layer model, IP addressing).</em></p>
+        <ul>
+          <li>Compare TCP and UDP and choose the right transport protocol for a given application</li>
+          <li>Explain how port numbers enable multiplexing on a single host</li>
+          <li>Write TCP and UDP client-server programs using Python's socket API</li>
+          <li>Use netcat (<code>nc</code>) for quick network testing and debugging</li>
+          <li>Recognize common failure modes: connection timeouts, address-in-use errors, half-open connections</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: TCP vs UDP
+           ============================================================ -->
+      <h2 id="tcp-vs-udp">TCP vs UDP</h2>
+
+      <p class="lead">
+        In the previous chapter, you learned how the Internet routes packets from one machine to another using IP addresses and the layered TCP/IP model. But the network layer only gets packets to the right <em>machine</em>. Once a packet arrives at its destination, the operating system still needs to figure out which <em>application</em> should receive it. After all, your computer might be running a web browser, an email client, a video call, and a file download all at the same time &mdash; each expecting its own stream of data. This is the job of the transport layer, and it is where two of the most important protocols in computing live: <span class="key-term" data-note-id="note-udp">UDP</span> and <span class="key-term" data-note-id="note-tcp">TCP</span>.
+      </p>
+      <aside class="margin-note" id="note-udp">User Datagram Protocol &mdash; a simple, connectionless transport protocol that offers fast, "best effort" delivery without guarantees.</aside>
+      <aside class="margin-note" id="note-tcp">Transmission Control Protocol &mdash; a reliable, connection-oriented transport protocol that guarantees in-order delivery and congestion control.</aside>
+
+      <p>
+        Both UDP and TCP solve the problem of <strong>application multiplexing</strong> &mdash; the ability to direct incoming data to the correct application on a machine. They do this through <span class="key-term" data-note-id="note-port-numbers">port numbers</span>, which are 16-bit integers ranging from 0 to 65,535. When an application wants to receive data from the network, it binds to a particular port number. When another application on a remote machine wants to send data to it, it addresses the packet not only to the destination IP address but also to the destination port number. The combination of an IP address and a port number uniquely identifies a specific application on a specific machine anywhere on the Internet.
+      </p>
+      <aside class="margin-note" id="note-port-numbers">A 16-bit number (0&ndash;65535) that identifies a specific application or service on a networked machine.</aside>
+
+      <p>
+        Beyond multiplexing, however, UDP and TCP diverge sharply in philosophy. The <strong>User Datagram Protocol (UDP)</strong> is the simpler of the two. It provides multiplexing via port numbers and essentially nothing else. UDP is an <em>unreliable</em>, <em>connectionless</em> protocol. When you send a UDP datagram, the protocol makes its best effort to deliver the packet, but it offers no guarantee. Packets may be lost, duplicated, or arrive out of order, and UDP will not tell you about it. There is no handshake to establish a connection, no acknowledgment that data arrived, and no mechanism to retransmit lost packets. What you get in return is speed and simplicity: UDP adds very little overhead, and the sender never has to wait for acknowledgments before sending the next packet.
+      </p>
+
+      <p>
+        The <strong>Transmission Control Protocol (TCP)</strong>, by contrast, is a workhorse of reliability. TCP provides everything UDP does &mdash; multiplexing via port numbers &mdash; plus a rich set of additional guarantees. First, TCP establishes an <strong>end-to-end connection</strong> between two applications using a three-way handshake before any data is exchanged. Second, it provides <strong>reliable delivery</strong>: every byte of data sent is acknowledged by the receiver, and any lost data is automatically retransmitted. Third, TCP guarantees <strong>in-order delivery</strong>: even if packets arrive at the destination out of sequence (as often happens on the Internet, where different packets may take different routes), TCP reassembles them in the correct order before delivering them to the application. Finally, TCP implements <strong>congestion control</strong>, dynamically adjusting its sending rate to avoid overwhelming the network. This is a form of good citizenship &mdash; without congestion control, a few greedy senders could flood the network and degrade service for everyone.
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>UDP</th>
+              <th>TCP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Application multiplexing (port numbers)</td>
+              <td>Yes</td>
+              <td>Yes</td>
+            </tr>
+            <tr>
+              <td>Connection establishment</td>
+              <td>No (connectionless)</td>
+              <td>Yes (three-way handshake)</td>
+            </tr>
+            <tr>
+              <td>Reliable delivery</td>
+              <td>No (best effort)</td>
+              <td>Yes (acknowledgments + retransmission)</td>
+            </tr>
+            <tr>
+              <td>In-order delivery</td>
+              <td>No</td>
+              <td>Yes (sequence numbers)</td>
+            </tr>
+            <tr>
+              <td>Congestion control</td>
+              <td>No</td>
+              <td>Yes (dynamic rate adjustment)</td>
+            </tr>
+            <tr>
+              <td>Overhead</td>
+              <td>Low (8-byte header)</td>
+              <td>Higher (20+ byte header)</td>
+            </tr>
+            <tr>
+              <td>Typical use cases</td>
+              <td>Streaming, gaming, DNS, IoT sensors</td>
+              <td>Web (HTTP), email, file transfer, SSH</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="interactive-diagram">
+        <div class="diagram-title">TCP Three-Way Handshake vs. UDP "Fire and Forget"</div>
+        <svg viewBox="0 0 680 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side-by-side comparison: TCP requires a three-way handshake (SYN, SYN-ACK, ACK) before data flows, while UDP sends data immediately with no setup.">
+          <defs>
+            <linearGradient id="tcpClientGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2563EB"/>
+              <stop offset="100%" stop-color="#1D4ED8"/>
+            </linearGradient>
+            <linearGradient id="tcpServerGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#059669"/>
+              <stop offset="100%" stop-color="#047857"/>
+            </linearGradient>
+            <linearGradient id="udpClientGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#D97706"/>
+              <stop offset="100%" stop-color="#B45309"/>
+            </linearGradient>
+            <linearGradient id="udpServerGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7C3AED"/>
+              <stop offset="100%" stop-color="#6D28D9"/>
+            </linearGradient>
+            <filter id="ch5Shadow" x="-4%" y="-4%" width="108%" height="116%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.1"/>
+            </filter>
+            <marker id="ch5Arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#8A8A9A"/>
+            </marker>
+          </defs>
+
+          <!-- TCP Side Label -->
+          <text x="170" y="24" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="12" font-weight="700" letter-spacing="0.05em">TCP (Connection-Oriented)</text>
+
+          <!-- TCP Client -->
+          <g filter="url(#ch5Shadow)">
+            <rect x="30" y="40" width="80" height="30" rx="6" fill="url(#tcpClientGrad)"/>
+            <text x="70" y="60" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="10" font-weight="600">Client</text>
+          </g>
+          <!-- TCP Server -->
+          <g filter="url(#ch5Shadow)">
+            <rect x="230" y="40" width="80" height="30" rx="6" fill="url(#tcpServerGrad)"/>
+            <text x="270" y="60" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="10" font-weight="600">Server</text>
+          </g>
+
+          <!-- TCP vertical lines -->
+          <line x1="70" y1="70" x2="70" y2="280" stroke="var(--text-muted, #8A8A9A)" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <line x1="270" y1="70" x2="270" y2="280" stroke="var(--text-muted, #8A8A9A)" stroke-width="1.5" stroke-dasharray="4,3"/>
+
+          <!-- SYN -->
+          <line x1="74" y1="95" x2="266" y2="115" stroke="#2563EB" stroke-width="2" marker-end="url(#ch5Arrow)"/>
+          <text x="170" y="98" text-anchor="middle" fill="#2563EB" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">SYN</text>
+
+          <!-- SYN-ACK -->
+          <line x1="266" y1="135" x2="74" y2="155" stroke="#059669" stroke-width="2" marker-end="url(#ch5Arrow)"/>
+          <text x="170" y="140" text-anchor="middle" fill="#059669" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">SYN-ACK</text>
+
+          <!-- ACK -->
+          <line x1="74" y1="175" x2="266" y2="195" stroke="#2563EB" stroke-width="2" marker-end="url(#ch5Arrow)"/>
+          <text x="170" y="178" text-anchor="middle" fill="#2563EB" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">ACK</text>
+
+          <!-- Connected label -->
+          <rect x="120" y="205" width="100" height="20" rx="4" fill="var(--bg-code, #F0FDF4)" stroke="#059669" stroke-width="1"/>
+          <text x="170" y="219" text-anchor="middle" fill="#059669" font-family="Inter, sans-serif" font-size="9" font-weight="600">Connected!</text>
+
+          <!-- Data -->
+          <line x1="74" y1="240" x2="266" y2="255" stroke="#8A8A9A" stroke-width="2" marker-end="url(#ch5Arrow)"/>
+          <text x="170" y="243" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="'JetBrains Mono', monospace" font-size="10">Data</text>
+
+          <!-- ACK for data -->
+          <line x1="266" y1="265" x2="74" y2="275" stroke="#8A8A9A" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#ch5Arrow)"/>
+          <text x="170" y="278" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="'JetBrains Mono', monospace" font-size="9">ACK</text>
+
+          <!-- Divider -->
+          <line x1="340" y1="30" x2="340" y2="290" stroke="var(--text-muted, #8A8A9A)" stroke-width="1" stroke-dasharray="2,4" opacity="0.4"/>
+
+          <!-- UDP Side Label -->
+          <text x="510" y="24" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="12" font-weight="700" letter-spacing="0.05em">UDP (Connectionless)</text>
+
+          <!-- UDP Client -->
+          <g filter="url(#ch5Shadow)">
+            <rect x="370" y="40" width="80" height="30" rx="6" fill="url(#udpClientGrad)"/>
+            <text x="410" y="60" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="10" font-weight="600">Client</text>
+          </g>
+          <!-- UDP Server -->
+          <g filter="url(#ch5Shadow)">
+            <rect x="570" y="40" width="80" height="30" rx="6" fill="url(#udpServerGrad)"/>
+            <text x="610" y="60" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="10" font-weight="600">Server</text>
+          </g>
+
+          <!-- UDP vertical lines -->
+          <line x1="410" y1="70" x2="410" y2="280" stroke="var(--text-muted, #8A8A9A)" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <line x1="610" y1="70" x2="610" y2="280" stroke="var(--text-muted, #8A8A9A)" stroke-width="1.5" stroke-dasharray="4,3"/>
+
+          <!-- No handshake label -->
+          <text x="510" y="100" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="9" font-style="italic">No handshake needed</text>
+
+          <!-- Data 1 -->
+          <line x1="414" y1="115" x2="606" y2="130" stroke="#D97706" stroke-width="2" marker-end="url(#ch5Arrow)"/>
+          <text x="510" y="118" text-anchor="middle" fill="#D97706" font-family="'JetBrains Mono', monospace" font-size="10">Data</text>
+
+          <!-- Data 2 -->
+          <line x1="414" y1="155" x2="606" y2="170" stroke="#D97706" stroke-width="2" marker-end="url(#ch5Arrow)"/>
+          <text x="510" y="158" text-anchor="middle" fill="#D97706" font-family="'JetBrains Mono', monospace" font-size="10">Data</text>
+
+          <!-- Data 3 (lost) -->
+          <line x1="414" y1="195" x2="520" y2="205" stroke="#DC2626" stroke-width="2" stroke-dasharray="4,3"/>
+          <text x="510" y="198" text-anchor="middle" fill="#DC2626" font-family="'JetBrains Mono', monospace" font-size="10">Data (lost!)</text>
+          <text x="555" y="215" text-anchor="middle" fill="#DC2626" font-family="Inter, sans-serif" font-size="18">&#x2717;</text>
+
+          <!-- Data 4 -->
+          <line x1="414" y1="235" x2="606" y2="250" stroke="#D97706" stroke-width="2" marker-end="url(#ch5Arrow)"/>
+          <text x="510" y="238" text-anchor="middle" fill="#D97706" font-family="'JetBrains Mono', monospace" font-size="10">Data</text>
+
+          <!-- No retransmit label -->
+          <text x="510" y="278" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="9" font-style="italic">No retransmission &mdash; app must handle loss</text>
+        </svg>
+        <div class="diagram-hint">TCP requires a three-way handshake before data can flow and acknowledges every segment. UDP sends immediately with no setup or delivery guarantees.</div>
+      </div>
+
+      <p>
+        So when should you use each? The answer depends on what your application values most. If you are building a <strong>real-time application</strong> &mdash; a live video feed, an online game, a voice call, or a lightweight IoT sensor sending periodic readings &mdash; you often prefer UDP. In these scenarios, a late packet is worse than a lost packet. If a video frame arrives too late to display, retransmitting it is pointless; you have already moved on to the next frame. The low overhead and lack of connection setup make UDP ideal for high-frequency, latency-sensitive communication.
+      </p>
+
+      <p>
+        If, on the other hand, your application needs <strong>correctness above all else</strong> &mdash; if every byte must arrive, in order, without corruption &mdash; then TCP is the right choice. Web browsing, email, file transfers, database queries, and remote shell sessions all use TCP because losing even a single byte of data could corrupt a web page, garble an email, or break a program. The vast majority of traffic on the Internet today flows over TCP, and most of the application-layer protocols you encounter (HTTP, SMTP, FTP, SSH) are built on top of it.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">A Note on IoT Protocol Choices</div>
+        <p>
+          In the IoT world, the choice between TCP and UDP takes on extra significance. Constrained devices with limited memory and processing power may struggle with the overhead of TCP's connection management and congestion control. Protocols like <strong>CoAP</strong> (Constrained Application Protocol), which we will explore in the next chapter, are specifically designed to bring REST-style communication to IoT devices using UDP rather than TCP, trading reliability guarantees at the transport layer for lightweight efficiency.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">You're building a live video streaming application where occasional dropped frames are acceptable but low latency is critical. Which transport protocol should you use?</p>
+        <ul class="quiz-options">
+          <li>TCP — because it guarantees delivery of every frame</li>
+          <li data-correct>UDP — because it prioritizes speed over guaranteed delivery</li>
+          <li>HTTP — because it's the standard web protocol</li>
+          <li>ICMP — because it's used for real-time messaging</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>UDP</strong> is the right choice for live video streaming. TCP's retransmission of lost packets introduces delays that are worse than the occasional dropped frame. UDP sends data without waiting for acknowledgments, giving you the lowest latency. Most real-time streaming protocols (RTP, WebRTC) are built on UDP.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 2: The Socket API
+           ============================================================ -->
+      <h2 id="socket-api">The Socket API</h2>
+
+      <p class="lead">
+        Knowing that TCP and UDP exist is one thing. Actually using them to send and receive data from a program you write is another. The bridge between your application code and the network is an <span class="key-term" data-note-id="note-api">API</span> &mdash; an Application Programming Interface. An API, in the most general sense, is a computing interface that defines interactions between software intermediaries. It specifies the kinds of calls or requests that can be made, how to make them, the data formats to use, and the conventions to follow. APIs are the seams along which large software systems are stitched together, and network programming has one of the oldest and most successful APIs in computing history.
+      </p>
+      <aside class="margin-note" id="note-api">Application Programming Interface &mdash; a computing interface that defines interactions between multiple software intermediaries, specifying the kinds of calls or requests that can be made and how to make them.</aside>
+
+      <p>
+        The <span class="key-term" data-note-id="note-berkeley-socket-api">Berkeley Socket API</span>, also known as <strong>BSD Sockets</strong>, was introduced in 1983 as part of the 4.2BSD Unix release from the University of California, Berkeley. It was designed to give programmers a simple, file-like interface for sending and receiving data over a network. The genius of the Socket API is its universality: applications can be written in <em>any programming language</em>, on <em>any operating system</em>, running on <em>any networked computer</em>, and as long as both sides speak the same network protocol, they can communicate. A Python script on a Raspberry Pi can talk to a C++ server on a Linux cloud instance, which can talk to a Java application on an Android phone. The Socket API is the common language they all share.
+      </p>
+      <aside class="margin-note" id="note-berkeley-socket-api">Also called BSD Sockets &mdash; a programming interface for network communication, first released with 4.2BSD Unix in 1983. It remains the standard network API across virtually all operating systems.</aside>
+
+      <div class="callout callout-history">
+        <div class="callout-title">The Origins of Sockets</div>
+        <p>
+          The Berkeley Socket API has been around since 1983 &mdash; over four decades. It was created at a time when networking was exotic and most computers were not connected to anything. Yet the API proved so well-designed that it survived essentially unchanged through the entire evolution of the Internet. Every major operating system today (Linux, macOS, Windows, Android, iOS) implements the Socket API, and virtually every networked application you use &mdash; from your web browser to your streaming service to your IoT sensor firmware &mdash; is built on top of it.
+        </p>
+      </div>
+
+      <h3>UDP Socket API</h3>
+
+      <p>
+        The UDP socket workflow is straightforward, reflecting the simplicity of the protocol itself. To send or receive UDP datagrams, your program follows three basic steps. First, you <strong>create a socket</strong> &mdash; this is like opening a file handle, but instead of connecting to a file on disk, it connects to the network stack. Second, you <strong>associate the socket with a port</strong> on the local machine by binding it to a specific port number. This tells the operating system, "any UDP packets that arrive addressed to this port should be delivered to my application." Third, you <strong>send and receive data</strong>. When sending, you specify the destination IP address and port number along with the data; when receiving, you simply wait for data to arrive on your bound port.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import socket
+
+# Create a UDP socket
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+# Bind to a local port
+sock.bind(('0.0.0.0', 5000))
+
+# Receive data (blocks until a datagram arrives)
+data, addr = sock.recvfrom(1024)
+print(f"Received from {addr}: {data.decode()}")
+
+# Send data to a specific IP and port
+sock.sendto(b"Hello!", ('192.168.1.100', 5000))</code></pre>
+      </div>
+
+      <p>
+        Notice that there is no connection setup, no handshake, no negotiation. You simply send a datagram to an address and hope it gets there. This is both the strength and the weakness of UDP: it is fast and simple, but your application is responsible for handling any lost or out-of-order data.
+      </p>
+
+      <h3>TCP Socket API</h3>
+
+      <p>
+        TCP sockets are more involved because TCP is a connection-oriented protocol. The server and client follow different workflows, and the connection between them must be explicitly established before any data flows. On the <strong>server side</strong>, the workflow begins by creating a socket and binding it to a port, just like UDP. But then the server calls <code>listen()</code>, which tells the operating system to start accepting incoming connection requests on that port. When a client connects, the server calls <code>accept()</code>, which blocks until a connection request arrives. The critical detail here is that <code>accept()</code> returns a <em>brand-new socket</em> &mdash; one dedicated exclusively to this particular client connection. The original listening socket remains open, ready to accept more connections. This is how a single server can handle many clients simultaneously: each accepted connection gets its own socket.
+      </p>
+
+      <p>
+        On the <strong>client side</strong>, things are simpler. The client creates a socket and calls <code>connect()</code>, specifying the server's IP address and port. This initiates TCP's three-way handshake. Once the connection is established, both sides can send and receive data through their respective sockets as if they were reading and writing a file.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; TCP Server</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import socket
+
+# Create a TCP socket
+server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+
+# Bind to a local port
+server_sock.bind(('0.0.0.0', 5555))
+
+# Listen for incoming connections (backlog of 5)
+server_sock.listen(5)
+print("Server listening on port 5555...")
+
+# Accept a connection (blocks until a client connects)
+client_sock, client_addr = server_sock.accept()
+print(f"Connection from {client_addr}")
+
+# Receive and send data on the new socket
+data = client_sock.recv(1024)
+print(f"Received: {data.decode()}")
+client_sock.sendall(b"Message received!")
+
+# Clean up
+client_sock.close()
+server_sock.close()</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; TCP Client</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import socket
+
+# Create a TCP socket
+sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+
+# Connect to the server
+sock.connect(('192.168.1.100', 5555))
+
+# Send data
+sock.sendall(b"Hello from the client!")
+
+# Receive response
+data = sock.recv(1024)
+print(f"Server replied: {data.decode()}")
+
+# Clean up
+sock.close()</code></pre>
+      </div>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createSequenceDiagram(
+            [{ label: 'Server' }, { label: 'Client' }],
+            [
+              { from: 0, to: 0, label: 'socket()' },
+              { from: 0, to: 0, label: 'bind()' },
+              { from: 0, to: 0, label: 'listen()' },
+              { from: 1, to: 1, label: 'socket()' },
+              { from: 1, to: 0, label: 'connect()' },
+              { from: 0, to: 0, label: 'accept()' },
+              { from: 1, to: 0, label: 'send(data)' },
+              { from: 0, to: 1, label: 'recv(data)' },
+              { from: 1, to: 1, label: 'close()' },
+              { from: 0, to: 0, label: 'close()' }
+            ],
+            { title: 'TCP Socket API Call Sequence' }
+          );
+        </script>
+        <figcaption>Figure 5.1 — The TCP socket API lifecycle: server binds and listens, client connects, data flows, both close.</figcaption>
+      </div>
+
+      <p>
+        The pattern of <code>listen</code>, <code>accept</code>, and <code>connect</code> is the backbone of virtually every client-server application on the Internet. Web servers, email servers, database servers, SSH daemons &mdash; they all follow this same fundamental dance. Understanding the Socket API is not just an academic exercise; it is the foundation on which the entire networked world is built.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'CLOSED', color: '#7C3AED' },
+            { label: 'LISTEN', color: 'var(--accent-gold)' },
+            { label: 'SYN_RCVD', color: 'var(--accent-cardinal)' },
+            { label: 'ESTABLISHED', color: 'var(--accent-teal)' },
+            { label: 'FIN_WAIT', color: 'var(--accent-gold)' },
+            { label: 'CLOSED', color: '#7C3AED' }
+          ], { title: 'TCP Connection States', direction: 'horizontal', boxWidth: 110 });
+        </script>
+        <figcaption>Figure 5.2 — Simplified TCP state machine: from CLOSED through the three-way handshake to ESTABLISHED and back.</figcaption>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">In TCP socket programming, what must the server call after <code>bind()</code> to start accepting connections?</p>
+        <ul class="quiz-options">
+          <li><code>connect()</code></li>
+          <li><code>recv()</code></li>
+          <li data-correct><code>listen()</code></li>
+          <li><code>send()</code></li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">After <code>bind()</code> associates the socket with an address and port, the server must call <code>listen()</code> to mark the socket as a passive socket that will accept incoming connections. Only after <code>listen()</code> can the server call <code>accept()</code> to handle individual client connections.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 3: Your First Network Programs with netcat
+           ============================================================ -->
+      <h2 id="netcat">Your First Network Programs with netcat</h2>
+
+      <p class="lead">
+        Before writing socket programs in Python, it helps to see network communication in action with the simplest possible tool. That tool is <span class="key-term" data-note-id="note-netcat">netcat</span>, often invoked as <code>nc</code> on the command line. Netcat is sometimes called the "Swiss Army knife" of networking because, despite its simplicity, it can act as a client, a server, a port scanner, a file transfer tool, and even a crude web server. It is the fastest way to prove to yourself that network communication really works.
+      </p>
+      <aside class="margin-note" id="note-netcat">A command-line networking utility (often invoked as "nc") that can read and write data across network connections using TCP or UDP. Often called the "Swiss Army knife" of networking.</aside>
+
+      <p>
+        The basic idea is this: netcat can either listen for incoming connections (acting as a server) or connect to a remote address (acting as a client). Once the connection is established, anything you type on one end appears on the other. It is raw, unadorned TCP (or UDP) communication &mdash; no application protocol, no formatting, just bytes flowing between two machines.
+      </p>
+
+      <h3>Setting Up a Simple Server and Client</h3>
+
+      <p>
+        Let us walk through the most basic scenario. Open two terminal windows &mdash; they can be on the same machine or on different machines on the same network. In the first terminal, start a netcat server that listens on port 5555:
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal 1 &mdash; Server</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">nc -l 5555</span></div>
+          <div class="output">Listening on port 5555... waiting for a connection.</div>
+        </div>
+      </div>
+
+      <p>
+        The <code>-l</code> flag tells netcat to <em>listen</em> &mdash; to act as a server. The number <code>5555</code> is the port to listen on. At this point, the server is blocking, waiting patiently for a client to connect. Now, in the second terminal, connect to the server. If both terminals are on the same machine, you can use <code>localhost</code> as the address. If the server is on a different machine, use its IP address:
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal 2 &mdash; Client</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">nc 192.168.1.100 5555</span></div>
+          <div class="output">Connected! Type a message and press Enter.</div>
+          <div><span class="highlight">Hello from the client!</span></div>
+        </div>
+      </div>
+
+      <p>
+        The moment the client connects, the TCP three-way handshake completes and you have a live, bidirectional channel between the two terminals. Anything you type on the client side appears on the server side, and vice versa. Press <code>Ctrl+C</code> to disconnect. Congratulations &mdash; you have just built a chat application in one line of code.
+      </p>
+
+      <h3>The Versatility of netcat</h3>
+
+      <p>
+        Netcat's simplicity is deceptive. Because it simply reads from standard input and writes to standard output over a network connection, you can combine it with other Unix tools in powerful ways. Want to transfer a file? On the receiving end, redirect netcat's output to a file (<code>nc -l 5555 &gt; received_file.txt</code>). On the sending end, pipe the file into netcat (<code>cat myfile.txt | nc 192.168.1.100 5555</code>). Want to serve a web page? We will do exactly that in the next section.
+      </p>
+
+      <p>
+        Netcat can also work with UDP by adding the <code>-u</code> flag, letting you experiment with connectionless communication just as easily. It is an indispensable tool for debugging, prototyping, and understanding how network communication works at the most fundamental level.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Try It Yourself</div>
+        <p>
+          If you have two machines on the same network (or even two terminals on the same machine), try the netcat exercise right now. Start the server with <code>nc -l 5555</code>, connect from the client with <code>nc localhost 5555</code>, and type messages back and forth. Then try the file transfer trick. The best way to learn networking is to watch bytes actually move between machines.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 4: Building a Web Server from Scratch
+           ============================================================ -->
+      <h2 id="web-server-from-scratch">Building a Web Server from Scratch</h2>
+
+      <p class="lead">
+        You might think that building a web server requires a complex framework, thousands of lines of code, and weeks of effort. In fact, you can build a working web server with nothing more than netcat and a basic understanding of HTTP. This exercise is one of the most illuminating in the entire course, because it strips away all the abstraction and shows you exactly what happens when your browser requests a web page.
+      </p>
+
+      <h3>Fetching a Web Page</h3>
+
+      <p>
+        Let us start by getting a real web page to serve. The <code>wget</code> command downloads files from the web. Use it to grab the default page from example.com:
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">wget example.com</span></div>
+          <div class="output">--2025-01-15 14:30:00--  http://example.com/</div>
+          <div class="output">Resolving example.com... 93.184.216.34</div>
+          <div class="output">Connecting to example.com|93.184.216.34|:80... connected.</div>
+          <div class="output">HTTP request sent, awaiting response... 200 OK</div>
+          <div class="output">Length: 1256 (1.2K) [text/html]</div>
+          <div class="output">Saving to: 'index.html'</div>
+          <div class="output"></div>
+          <div class="output"><span class="highlight">index.html          100%[==================>]  1.23K  --.-KB/s    in 0s</span></div>
+        </div>
+      </div>
+
+      <p>
+        You now have an <code>index.html</code> file on your local machine. But if you try to serve this file directly with netcat, a browser will not know what to do with it. That is because HTTP is not just about sending HTML &mdash; the server must first send a <strong>response header</strong> that tells the browser what kind of content follows, how long it is, and other metadata. Without this header, the browser has no way to interpret the raw bytes arriving on the connection.
+      </p>
+
+      <h3>Understanding HTTP Response Headers</h3>
+
+      <p>
+        An HTTP response consists of two parts: a <strong>header</strong> and a <strong>body</strong>, separated by a blank line. The header contains status information and metadata; the body contains the actual content (HTML, JSON, an image, etc.). Here is a minimal HTTP response header:
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">HTTP Response Header</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>HTTP/1.1 200 OK
+Content-Type: text/html; charset=UTF-8
+
+</code></pre>
+      </div>
+
+      <p>
+        The first line is the <strong>status line</strong>: it specifies the HTTP version (<code>HTTP/1.1</code>), the status code (<code>200</code>), and a human-readable reason phrase (<code>OK</code>). The second line is a <strong>header field</strong> that tells the browser the content type is HTML encoded in UTF-8. The blank line after the headers signals that the header section is complete and the body follows. Save this header to a file called <code>header.http</code>.
+      </p>
+
+      <h3>Serving the Page with netcat</h3>
+
+      <p>
+        Now comes the magic. You can combine the header file and the HTML file and pipe them into netcat to create a functioning web server:
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; netcat Web Server</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">while true; do cat header.http index.html | nc -l 8000; done</span></div>
+          <div class="output">Serving on port 8000... (Ctrl+C to stop)</div>
+        </div>
+      </div>
+
+      <p>
+        Let us break this down. The <code>while true; do ... done</code> loop makes the server restart after each connection, since plain netcat exits after serving a single client. The <code>cat header.http index.html</code> command concatenates the HTTP header and the HTML body into a single stream. The pipe (<code>|</code>) sends that stream to <code>nc -l 8000</code>, which listens on port 8000 and writes the stream to whichever client connects. The result? A real, working HTTP server.
+      </p>
+
+      <h3>Testing Your Server</h3>
+
+      <p>
+        You can test this server in several ways. From another terminal, use <code>curl</code> to make an HTTP request:
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Testing with curl</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">curl http://localhost:8000</span></div>
+          <div class="output">&lt;!doctype html&gt;</div>
+          <div class="output">&lt;html&gt;</div>
+          <div class="output">&lt;head&gt;</div>
+          <div class="output">    &lt;title&gt;Example Domain&lt;/title&gt;</div>
+          <div class="output">    ...</div>
+          <div class="output">&lt;/html&gt;</div>
+        </div>
+      </div>
+
+      <p>
+        You can also use <code>wget http://localhost:8000</code> to download the page, or simply open <code>http://localhost:8000</code> in a web browser. If the server is running on a different machine, replace <code>localhost</code> with that machine's IP address. Either way, your browser will display the page just as if it came from a "real" web server. That is because, at the protocol level, your netcat server <em>is</em> a real web server. It speaks HTTP, and the browser does not care how the response was generated.
+      </p>
+
+      <div class="callout callout-important">
+        <div class="callout-title">What You Just Built</div>
+        <p>
+          Take a moment to appreciate what happened here. You built a functioning web server using nothing but <code>cat</code>, a pipe, and <code>netcat</code>. No programming language, no framework, no library. This is possible because HTTP is a <em>text-based protocol</em> &mdash; the entire request and response are human-readable strings sent over a TCP connection. Every web server in the world, from Apache to Nginx to your Flask application, is doing fundamentally the same thing: listening for TCP connections, reading the HTTP request, and sending back an HTTP response. The difference is in the sophistication of how they generate that response &mdash; but the underlying mechanism is exactly what you just did.
+        </p>
+      </div>
+
+      <div class="callout callout-important">
+        <div class="callout-title">When Things Go Wrong: Common Failure Modes</div>
+        <p>
+          Network programming introduces a class of errors that do not exist in standalone programs. Here are the most common failures you will encounter:
+        </p>
+        <ul>
+          <li><strong>Connection refused:</strong> The server is not running, or you are connecting to the wrong port. Always start the server before the client.</li>
+          <li><strong>Address already in use:</strong> A previous instance of your server did not shut down cleanly, and the OS is still reserving the port. Wait a minute, or set <code>SO_REUSEADDR</code> on the socket.</li>
+          <li><strong>Connection timeout:</strong> The remote host is unreachable (wrong IP, firewall blocking). Use <code>ping</code> to verify connectivity first.</li>
+          <li><strong>Broken pipe:</strong> The other side closed the connection while you were sending data. Always handle <code>BrokenPipeError</code> in production code.</li>
+          <li><strong>Malformed data:</strong> The sender and receiver disagree on encoding or message format. Define a clear protocol (e.g., "messages are UTF-8 text terminated by newline").</li>
+        </ul>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Debug This</summary>
+        <p class="quiz-question">You start a TCP server on your Raspberry Pi at port 9000 and try to connect from your laptop. The client immediately reports <code>ConnectionRefusedError</code>. Which of these is the most likely cause?</p>
+        <ul class="quiz-options">
+          <li>The server's <code>recv()</code> buffer is too small</li>
+          <li>The laptop and Pi are on different subnets with no router between them</li>
+          <li data-correct>The server program has crashed or is not yet running on the Pi</li>
+          <li>TCP requires both sides to call <code>bind()</code> before connecting</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><code>ConnectionRefusedError</code> means the target machine received the SYN packet but has no process listening on that port. The most common cause is that the server is not running. If the Pi were unreachable entirely (wrong subnet, firewall), you would see a <strong>timeout</strong>, not a refusal. Buffer size and client-side <code>bind()</code> are unrelated to this error.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 5: Linux HTTP Tools
+           ============================================================ -->
+      <h2 id="linux-http-tools">Linux HTTP Tools</h2>
+
+      <p class="lead">
+        Building a web server from <code>cat</code> and <code>netcat</code> is a wonderful exercise for understanding HTTP, but it is not how you will build production systems. Linux provides a rich ecosystem of tools for working with HTTP, ranging from simple command-line utilities for making requests to full-featured web frameworks for building servers. Let us survey the tools you will use most often in this course and beyond.
+      </p>
+
+      <h3>curl and wget: Making HTTP Requests</h3>
+
+      <p>
+        You have already seen <code>wget</code> in action, downloading files from the web. Its cousin <code>curl</code> is even more versatile. While <code>wget</code> is primarily a downloader &mdash; it excels at fetching files, following redirects, and even mirroring entire websites &mdash; <code>curl</code> is a general-purpose tool for transferring data using a wide variety of protocols. For our purposes, its most important capability is making HTTP requests with fine-grained control over method, headers, and body.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Bash</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Simple GET request
+curl http://example.com
+
+# GET request showing response headers (-i)
+curl -i http://example.com
+
+# POST request with JSON data
+curl -X POST -H "Content-Type: application/json" \
+     -d '{"name": "sensor-01", "temp": 22.5}' \
+     http://localhost:5000/api/readings
+
+# Download a file (like wget)
+curl -O http://example.com/data.csv</code></pre>
+      </div>
+
+      <p>
+        The <code>-i</code> flag includes the response headers in the output, which is invaluable for debugging. The <code>-X</code> flag specifies the HTTP method. The <code>-H</code> flag adds custom headers. The <code>-d</code> flag provides the request body. Together, these flags let you craft any HTTP request you can imagine, making <code>curl</code> an essential tool for testing APIs and debugging network services.
+      </p>
+
+      <h3>Python's Built-in HTTP Server</h3>
+
+      <p>
+        Sometimes you need to serve files from a directory quickly &mdash; perhaps to share files between machines on a local network, or to test a web page you are developing. Python makes this trivially easy with a single command:
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">python3 -m http.server</span></div>
+          <div class="output">Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...</div>
+        </div>
+      </div>
+
+      <p>
+        This starts a web server on port 8000 that serves all the files in the current directory. Navigate to <code>http://localhost:8000</code> in a browser and you will see a directory listing. Click any file to download or view it. You can specify a different port by adding it as an argument: <code>python3 -m http.server 9000</code>. This is not a production-grade server &mdash; it is single-threaded and has no security features &mdash; but it is perfect for quick file serving and development.
+      </p>
+
+      <h3>Flask: Programmatic HTTP Servers</h3>
+
+      <p>
+        When you need more than static file serving &mdash; when you want your server to process requests, interact with databases, run computations, and generate dynamic responses &mdash; you need a web framework. <span class="key-term" data-note-id="note-flask">Flask</span> is a lightweight Python web framework that makes it remarkably easy to build HTTP servers and APIs. In a Flask application, you define <strong>routes</strong> &mdash; URL patterns that map to Python functions. When a request arrives that matches a route, Flask calls the corresponding function and sends its return value back to the client as the HTTP response.
+      </p>
+      <aside class="margin-note" id="note-flask">A lightweight Python web framework that makes it easy to build HTTP servers and REST APIs with minimal boilerplate.</aside>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Flask Example</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>from flask import Flask, jsonify, request
+
+app = Flask(__name__)
+
+@app.route('/')
+def home():
+    return '&lt;h1&gt;Hello from Flask!&lt;/h1&gt;'
+
+@app.route('/api/temperature', methods=['GET'])
+def get_temperature():
+    return jsonify({"sensor": "bedroom", "temp_c": 22.5})
+
+@app.route('/api/temperature', methods=['POST'])
+def post_temperature():
+    data = request.get_json()
+    print(f"Received: {data}")
+    return jsonify({"status": "ok"}), 201
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000, debug=True)</code></pre>
+      </div>
+
+      <p>
+        Flask will become one of your primary tools in this course. You will use it to build REST APIs that your IoT devices can communicate with, to serve dashboards that visualize sensor data, and to create the server-side components of distributed systems. We will explore Flask in much greater depth in the next chapter, when we discuss web services and APIs.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Choosing the Right Tool</div>
+        <p>
+          Use <code>curl</code> when you need to test or debug an API from the command line. Use <code>python3 -m http.server</code> when you need to quickly serve static files. Use Flask when you need a programmatic server that can process requests and generate dynamic responses. And use netcat when you want to understand what is really happening at the TCP level, stripped of all abstraction.
+        </p>
+      </div>
+
+      <p>
+        This chapter has taken you from the theory of transport-layer protocols through the Socket API and into practical, hands-on network programming. You now understand the fundamental difference between TCP and UDP, you know how applications bind to ports and establish connections, and you have built a working web server with nothing but command-line tools. In the next chapter, we will climb one more level of abstraction and explore the web services and APIs that form the backbone of modern distributed systems &mdash; including the REST architecture, JSON data format, and the CoAP protocol designed specifically for the constrained devices of the Internet of Things.
+      </p>
+
+      <!-- Chapter Navigation -->
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Explain the key differences between TCP (reliable, ordered) and UDP (fast, best-effort)</li>
+          <li>Describe the socket API lifecycle: <code>socket()</code>, <code>bind()</code>, <code>listen()</code>, <code>accept()</code>, <code>connect()</code>, <code>send()</code>/<code>recv()</code>, <code>close()</code></li>
+          <li>Build a working TCP echo server and client in Python</li>
+          <li>Build a working UDP sender and receiver in Python</li>
+          <li>Debug network programs using netcat and common troubleshooting patterns</li>
+        </ul>
+      </div>
+
+      <nav class="chapter-nav">
+        <a href="ch4-how-the-internet-works.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous Chapter</span>
+          <span class="chapter-nav-title">How the Internet Works</span>
+        </a>
+        <a href="ch6-web-services-and-apis.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">Web Services &amp; APIs</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

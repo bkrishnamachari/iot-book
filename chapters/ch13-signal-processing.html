@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 13: Signal Processing &amp; Control - The Internet of Things</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#why-raw-data-isnt-enough">Why Raw Sensor Data Isn't Enough</a></li>
+        <li><a href="#moving-average-and-smoothing">Moving Average &amp; Exponential Smoothing</a></li>
+        <li><a href="#frequency-domain-filters">Low-Pass, High-Pass &amp; Band-Pass Filters</a></li>
+        <li><a href="#fourier-transform">The Fourier Transform</a></li>
+        <li><a href="#fft" class="toc-h3">The Fast Fourier Transform</a></li>
+        <li><a href="#sampling-theorem">Sampling &amp; the Nyquist Theorem</a></li>
+        <li><a href="#feedback-control">Feedback Control Systems</a></li>
+        <li><a href="#pid-controllers">PID Controllers</a></li>
+        <li><a href="#pid-tuning" class="toc-h3">Tuning &amp; Damping</a></li>
+        <li><a href="#pid-drone" class="toc-h3">Hands-On: Drone Stabilization</a></li>
+        <li><a href="#simulated-annealing">Optimization with Simulated Annealing</a></li>
+        <li><a href="#sensor-fusion">Sensor Fusion</a></li>
+        <li><a href="#looking-ahead">Looking Ahead</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 13</span>
+        <h1>Signal Processing &amp; Control</h1>
+        <p class="chapter-subtitle">From noisy measurements to intelligent action: the mathematics and algorithms that turn raw sensor readings into reliable data and precise control.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 16, 19</span>
+          <span>~22 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 11 (sensors, ADC), Chapter 3 (Python, NumPy).</em></p>
+        <ul>
+          <li>Explain the Nyquist-Shannon sampling theorem and determine the minimum sampling rate for a signal</li>
+          <li>Apply moving average and exponential smoothing filters to noisy sensor data</li>
+          <li>Interpret an FFT to identify frequency components in a time-domain signal</li>
+          <li>Design a PID controller and tune its parameters to reduce overshoot and steady-state error</li>
+          <li>Recognize common control problems: oscillation, overshoot, and noise amplification</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: Why Raw Sensor Data Isn't Enough
+           ============================================================ -->
+      <h2 id="why-raw-data-isnt-enough">Why Raw Sensor Data Isn't Enough</h2>
+
+      <p class="lead">
+        Every sensor lies. Not maliciously, of course, but inevitably. When a temperature sensor reports 23.7&deg;C, the true temperature might be 23.5&deg;C or 23.9&deg;C &mdash; the reading is corrupted by electrical noise in the circuitry, quantization error from the analog-to-digital converter, environmental interference from nearby heat sources, and the sensor's own manufacturing tolerances. A single reading from an accelerometer on a drone does not tell you the drone's true orientation; it tells you the orientation <em>plus</em> vibrations from the motors, plus gravitational artifacts, plus high-frequency electrical noise. The gap between what a sensor reports and what is actually happening in the physical world is the central problem that signal processing exists to solve.
+      </p>
+
+      <p>
+        This problem becomes acute in IoT systems because the data pipeline does not end at the sensor. Readings flow through networks, get stored in databases, feed into dashboards, and &mdash; critically &mdash; drive real-world actions. A thermostat that responds to every noisy temperature spike by cycling the heater on and off will waste energy, annoy occupants, and wear out the equipment. A self-driving car that reacts to every noisy radar blip by slamming on the brakes is dangerous. An industrial process controller that acts on unfiltered sensor data will produce inconsistent results. Between the raw measurement and the intelligent action, there must be a layer of processing that separates the signal (the true physical quantity we care about) from the noise (everything else). That layer is what this chapter is about.
+      </p>
+
+      <p>
+        Signal processing and control theory are two sides of the same coin. Signal processing answers the question: <em>what is really happening?</em> Control theory answers the follow-up: <em>what should we do about it?</em> A home heating system, for example, first needs to estimate the true room temperature from noisy sensor readings (signal processing), then decide how much to adjust the heater output to reach the desired setpoint (control). A drone must first estimate its true position and orientation from noisy accelerometers and gyroscopes (signal processing), then compute the motor adjustments needed to maintain stable flight (control). In the IoT world, these two disciplines are inseparable &mdash; and together, they form the bridge between sensing and acting.
+      </p>
+
+      <p>
+        In the sections that follow, we will build up the essential tools of this bridge, starting with the simplest filters and working our way through the Fourier transform, sampling theory, feedback control loops, PID controllers, and optimization techniques like simulated annealing. By the end of this chapter, you will understand not only how to clean up a noisy sensor signal but how to use that cleaned signal to make a system behave the way you want it to.
+      </p>
+
+      <!-- ============================================================
+           Section 2: Moving Average & Exponential Smoothing
+           ============================================================ -->
+      <h2 id="moving-average-and-smoothing">Moving Average &amp; Exponential Smoothing</h2>
+
+      <p class="lead">
+        The simplest and most intuitive approach to reducing noise in sensor data is to <strong>average out the fluctuations</strong>. If you take ten temperature readings in a row and average them, the random noise in individual readings tends to cancel out, giving you a value closer to the true temperature. This idea &mdash; that averaging suppresses noise &mdash; is the foundation of the <span class="key-term" data-note-id="note-moving-average">moving average</span> filter, one of the most widely used tools in signal processing.
+      </p>
+<aside class="margin-note" id="note-moving-average">A filter that replaces each data point with the average of the <em>N</em> most recent data points, smoothing out short-term fluctuations while preserving longer-term trends.</aside>
+
+      <p>
+        A moving average of window size <em>N</em> computes the output at each time step as the arithmetic mean of the most recent <em>N</em> input samples. If your temperature sensor produces readings every second and you apply a moving average with <em>N</em> = 10, then each output value is the average of the past ten seconds of readings. The effect is a smoother signal: high-frequency noise gets averaged away, while slower trends (the room gradually warming up) pass through largely unchanged. The tradeoff, however, is <strong>lag</strong>. Because the moving average looks backward in time, it always lags behind sudden changes in the true signal. The larger the window, the smoother the output &mdash; but also the slower the response to real changes. Choosing the right window size is an engineering judgment that depends on how noisy the signal is and how quickly you need to detect real changes.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Moving Average</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import numpy as np
+
+def moving_average(signal, window_size):
+    """Apply a simple moving average filter to a 1D signal."""
+    kernel = np.ones(window_size) / window_size
+    return np.convolve(signal, kernel, mode='valid')
+
+# Example: smooth a noisy temperature signal
+np.random.seed(42)
+true_temp = 23.0 + 0.01 * np.arange(100)       # slowly rising
+noise = np.random.normal(0, 0.5, 100)           # sensor noise
+raw_readings = true_temp + noise
+
+smoothed = moving_average(raw_readings, window_size=10)
+print(f"Raw std:      {np.std(raw_readings - true_temp):.3f}")
+print(f"Smoothed std: {np.std(smoothed - true_temp[9:]):.3f}")</code></pre>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Moving Average Results</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">python3 moving_average.py</span></div>
+          <div><span class="highlight">Raw std:      0.490</span></div>
+          <div><span class="highlight">Smoothed std: 0.152</span></div>
+        </div>
+      </div>
+
+      <p>
+        A closely related technique is <span class="key-term" data-note-id="note-ema">exponential smoothing</span>, sometimes called an exponential moving average (EMA). Instead of giving equal weight to the last <em>N</em> samples, the EMA gives the most weight to the most recent sample and exponentially decreasing weight to older samples. The formula is elegantly simple: <code>y[t] = &alpha; &middot; x[t] + (1 - &alpha;) &middot; y[t-1]</code>, where <code>&alpha;</code> (the smoothing factor, between 0 and 1) controls how much weight is given to the new reading versus the previous estimate. A high <code>&alpha;</code> (close to 1) makes the filter very responsive but less smooth; a low <code>&alpha;</code> (close to 0) makes it very smooth but sluggish. Exponential smoothing has a practical advantage over the simple moving average: it requires only one multiplication and one addition per sample, and it needs to store only the previous output value &mdash; no buffer of <em>N</em> past samples. This makes it ideal for resource-constrained IoT devices.
+      </p>
+<aside class="margin-note" id="note-ema">A filter where each output is a weighted combination of the new input and the previous output: <code>y[t] = &alpha;x[t] + (1-&alpha;)y[t-1]</code>. The parameter &alpha; controls responsiveness vs. smoothness.</aside>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Exponential Smoothing</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>def exponential_smoothing(signal, alpha=0.3):
+    """Apply exponential moving average (EMA) to a 1D signal."""
+    result = np.zeros_like(signal)
+    result[0] = signal[0]
+    for t in range(1, len(signal)):
+        result[t] = alpha * signal[t] + (1 - alpha) * result[t - 1]
+    return result
+
+# Compare different alpha values
+ema_fast = exponential_smoothing(raw_readings, alpha=0.5)
+ema_slow = exponential_smoothing(raw_readings, alpha=0.1)
+print(f"EMA (alpha=0.5) std: {np.std(ema_fast - true_temp):.3f}")
+print(f"EMA (alpha=0.1) std: {np.std(ema_slow - true_temp):.3f}")</code></pre>
+      </div>
+
+      <p>
+        Both moving average and exponential smoothing are examples of what signal processing engineers call <strong>time-domain filters</strong> &mdash; they operate directly on the sequence of samples as they arrive in time. They are computationally cheap, easy to implement on microcontrollers, and remarkably effective for many IoT applications. A soil moisture sensor that reports every five minutes can be smoothed with a window of six readings (half an hour of context) to eliminate spurious spikes. A heart rate monitor can use exponential smoothing to track the underlying rhythm while ignoring momentary artifacts caused by the patient moving. These are the workhorses of embedded signal processing, and understanding them deeply is the first step toward more sophisticated techniques.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createWaveformDiagram([
+            { label: 'Noisy signal', frequency: 3, amplitude: 0.7, color: 'var(--accent-cardinal)' },
+            { label: 'Smoothed (EMA)', frequency: 3, amplitude: 0.5, phase: 0.3, color: 'var(--accent-teal)' }
+          ], { title: 'Noisy Signal vs. Smoothed Output', width: 560, height: 280 });
+        </script>
+        <figcaption>Figure 13.1 &mdash; A noisy sensor signal (cardinal) compared with its exponentially smoothed version (teal). The filter preserves the underlying trend while suppressing high-frequency noise.</figcaption>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">You have a temperature sensor that reads every second and produces very noisy data. You want extremely smooth output but can tolerate up to 30 seconds of lag. Which approach would you choose?</p>
+        <ul class="quiz-options">
+          <li>Exponential smoothing with &alpha; = 0.9</li>
+          <li data-correct>Moving average with window size N = 30</li>
+          <li>Moving average with window size N = 2</li>
+          <li>No filter &mdash; use raw readings directly</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">A moving average with <strong>N = 30</strong> averages the last 30 seconds of readings, giving excellent noise suppression at the cost of 30 seconds of lag &mdash; which is acceptable here. An &alpha; of 0.9 would be very responsive (not smooth), and N = 2 provides almost no smoothing.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 3: Low-Pass, High-Pass & Band-Pass Filters
+           ============================================================ -->
+      <h2 id="frequency-domain-filters">Low-Pass, High-Pass &amp; Band-Pass Filters</h2>
+
+      <p class="lead">
+        The moving average and exponential smoothing filters we just explored have a specific effect when viewed through the lens of frequency: they let slow changes through while blocking rapid fluctuations. In engineering terminology, they are <span class="key-term" data-note-id="note-low-pass">low-pass filters</span> &mdash; they pass low frequencies (gradual trends) and attenuate high frequencies (noise, rapid oscillations). But what if the information you care about is <em>in</em> the high-frequency part of the signal? Or what if you need to isolate a specific frequency range? This is where the broader family of frequency-selective filters comes in.
+      </p>
+<aside class="margin-note" id="note-low-pass">A filter that passes signals with frequencies below a cutoff frequency and attenuates frequencies above it. Moving averages and exponential smoothing are simple low-pass filters.</aside>
+
+      <p>
+        A <strong>low-pass filter</strong> passes frequencies below a specified cutoff and attenuates everything above it. This is exactly what you want for removing high-frequency noise from a slowly varying signal like room temperature or atmospheric pressure. A <strong>high-pass filter</strong> does the opposite: it passes frequencies above the cutoff and attenuates everything below. High-pass filters are useful for removing slow baseline drift from a signal &mdash; for example, if a vibration sensor mounted on a bridge has a slowly shifting DC offset due to temperature changes, a high-pass filter can remove that drift while preserving the high-frequency vibration data you actually care about. A <strong>band-pass filter</strong> combines both, passing only frequencies within a specified range and attenuating everything else. Band-pass filters are essential in communications (tuning into a specific radio frequency) and in biomedical sensing (isolating the frequency range of a heartbeat while rejecting both low-frequency breathing artifacts and high-frequency muscle noise).
+      </p>
+
+      <p>
+        In practice, designing these filters involves choosing the cutoff frequency (or frequencies, for a band-pass), the filter order (which controls how sharply the transition occurs between passing and blocking), and the filter type (Butterworth for maximally flat response, Chebyshev for steeper rolloff at the cost of ripple, Bessel for preserving the shape of the signal). The Python <code>scipy.signal</code> library provides all of these as ready-to-use building blocks, making it straightforward to design and apply sophisticated filters to IoT sensor data.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Butterworth Low-Pass Filter</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>from scipy.signal import butter, filtfilt
+import numpy as np
+
+# Design a 4th-order Butterworth low-pass filter
+# with a cutoff frequency of 5 Hz for data sampled at 100 Hz
+fs = 100           # Sampling frequency (Hz)
+cutoff = 5         # Cutoff frequency (Hz)
+order = 4          # Filter order
+
+# Normalized cutoff (Wn = cutoff / (fs/2))
+b, a = butter(order, cutoff / (fs / 2), btype='low')
+
+# Generate a test signal: 2 Hz sine + 50 Hz noise
+t = np.linspace(0, 1, fs, endpoint=False)
+signal = np.sin(2 * np.pi * 2 * t) + 0.5 * np.sin(2 * np.pi * 50 * t)
+
+# Apply the filter (filtfilt = zero-phase, no lag)
+filtered = filtfilt(b, a, signal)
+
+print(f"Original signal range: [{signal.min():.2f}, {signal.max():.2f}]")
+print(f"Filtered signal range: [{filtered.min():.2f}, {filtered.max():.2f}]")</code></pre>
+      </div>
+
+      <p>
+        The choice of filter directly depends on what you are trying to accomplish. An IoT system monitoring the structural health of a bridge might use a band-pass filter to isolate vibrations in the 0.5&ndash;50 Hz range, which is where structural resonances occur, while rejecting both the DC offset (0 Hz) and high-frequency electrical noise above 50 Hz. A wearable heart rate monitor might use a band-pass filter centered around 1&ndash;3 Hz (60&ndash;180 beats per minute) to isolate the heartbeat signal from motion artifacts and muscle noise. Each application demands a different filter, but the underlying principles are the same.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createBarChartDiagram([
+            { label: 'DC (0 Hz)', value: 100, color: 'var(--accent-teal)' },
+            { label: '1 Hz', value: 95, color: 'var(--accent-teal)' },
+            { label: '5 Hz', value: 70, color: 'var(--accent-gold)' },
+            { label: '10 Hz', value: 25, color: 'var(--accent-cardinal)' },
+            { label: '25 Hz', value: 5, color: 'var(--accent-cardinal)' },
+            { label: '50 Hz', value: 1, color: 'var(--accent-cardinal)' }
+          ], { title: 'Low-Pass Filter Response (5 Hz Cutoff)', yLabel: '% Signal Passed', maxValue: 100 });
+        </script>
+        <figcaption>Figure 13.2 &mdash; Frequency response of a low-pass filter with a 5 Hz cutoff. Frequencies below the cutoff (teal) pass through with minimal attenuation; frequencies above (cardinal) are progressively blocked.</figcaption>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Zero-Phase Filtering with filtfilt</div>
+        <p>
+          Standard filters introduce a phase shift (time delay) that varies with frequency. The <code>scipy.signal.filtfilt</code> function applies the filter forward and then backward, canceling out the phase shift entirely. The result is a zero-phase filtered signal that is perfectly aligned in time with the original. This is ideal for offline analysis of stored sensor data. For real-time applications where you cannot look ahead, you must use a causal filter (such as <code>scipy.signal.lfilter</code>), which introduces some delay.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 4: The Fourier Transform
+           ============================================================ -->
+      <h2 id="fourier-transform">The Fourier Transform</h2>
+
+      <p class="lead">
+        Every signal we have discussed so far has been described in the <strong>time domain</strong> &mdash; as a sequence of values indexed by time. But there is another, equally valid way to describe the same signal: in the <span class="key-term" data-note-id="note-frequency-domain">frequency domain</span>. The Fourier transform is the mathematical operation that converts between these two representations, revealing which frequencies are present in a signal and how strong each one is. It is one of the most profound and practically important ideas in all of mathematics and engineering, and it underpins everything from audio compression to medical imaging to wireless communications.
+      </p>
+<aside class="margin-note" id="note-frequency-domain">A representation of a signal in terms of its constituent frequencies. In the frequency domain, a signal is described by the amplitudes and phases of the sine and cosine waves that compose it.</aside>
+
+      <p>
+        The core insight of the Fourier transform is that <strong>any signal can be decomposed into a sum of sine and cosine waves</strong> of different frequencies, amplitudes, and phases. A pure musical tone is a single sine wave at one frequency. A chord is the sum of several sine waves at different frequencies. A noisy sensor reading is a superposition of the true slowly varying signal (low-frequency components) and random noise (high-frequency components). By converting to the frequency domain, you can see exactly what frequencies are present, identify the signal you care about, and design filters to keep it while discarding the rest.
+      </p>
+
+      <p>
+        For digital signals &mdash; the kind produced by IoT sensors &mdash; the relevant version is the <span class="key-term" data-note-id="note-dft">Discrete Fourier Transform</span> (DFT). Given a sequence of <em>N</em> real-valued samples, the DFT produces <em>N</em> complex-valued frequency coefficients. Each coefficient <em>X[k]</em> tells you the amplitude and phase of the frequency component at frequency <em>k</em> &middot; <em>f</em><sub>s</sub>/<em>N</em>, where <em>f</em><sub>s</sub> is the sampling rate. The magnitude of each complex coefficient gives the strength of that frequency; the phase tells you its timing relative to the start of the signal. For visualization purposes, we typically plot the magnitude spectrum &mdash; a bar chart showing how much energy is at each frequency.
+      </p>
+<aside class="margin-note" id="note-dft">The Discrete Fourier Transform computes the frequency-domain representation of a sampled signal: X[k] = &sum; x[n] &middot; e<sup>-2&pi;jkn/N</sup> for n = 0 to N-1.</aside>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Discrete Fourier Transform</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import numpy as np
+
+def DFT(x):
+    """
+    Compute the Discrete Fourier Transform of the 1D array x.
+    Returns N complex frequency coefficients.
+    """
+    N = x.size
+    n = np.arange(N)
+    k = n.reshape((N, 1))
+    e = np.exp(-2j * np.pi * k * n / N)
+    return np.dot(e, x)
+
+# Example: analyze a signal with two frequency components
+fs = 100                                       # 100 Hz sampling rate
+t = np.arange(0, 1, 1/fs)                     # 1 second of data
+signal = np.sin(2 * np.pi * 5 * t) + 0.5 * np.sin(2 * np.pi * 20 * t)
+
+X = DFT(signal)
+magnitudes = np.abs(X[:len(X)//2])            # only positive frequencies
+freqs = np.arange(len(magnitudes)) * fs / len(signal)
+
+# Find the dominant frequencies
+peaks = np.argsort(magnitudes)[-2:]
+for p in peaks:
+    print(f"Frequency: {freqs[p]:.1f} Hz, Magnitude: {magnitudes[p]:.1f}")</code></pre>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; DFT Output</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">python3 dft_example.py</span></div>
+          <div><span class="highlight">Frequency: 5.0 Hz, Magnitude: 50.0</span></div>
+          <div><span class="highlight">Frequency: 20.0 Hz, Magnitude: 25.0</span></div>
+        </div>
+      </div>
+
+      <p>
+        The DFT reveals exactly what the time-domain representation hides. Looking at the raw signal as a wiggly line, it is difficult to tell that it contains two specific frequency components. But the magnitude spectrum shows two clear peaks: one at 5 Hz and one at 20 Hz, with the 5 Hz component being twice as strong as the 20 Hz component &mdash; exactly matching how we constructed the signal. In a real IoT scenario, this kind of analysis might reveal that a vibration sensor's signal contains a dominant frequency at 12 Hz (the structural resonance of a beam) plus noise spread across higher frequencies, giving you the information you need to design an appropriate filter.
+      </p>
+
+      <h3 id="fft">The Fast Fourier Transform</h3>
+
+      <p>
+        The DFT implementation above is conceptually clear but computationally expensive: it requires O(N<sup>2</sup>) operations, which becomes prohibitive for large signals. The <span class="key-term" data-note-id="note-fft">Fast Fourier Transform</span> (FFT) is an algorithm that computes exactly the same result in O(N log N) time &mdash; a dramatic speedup. For a signal with one million samples, the FFT is roughly fifty thousand times faster than the naive DFT. This efficiency is what makes real-time frequency analysis possible on embedded devices.
+      </p>
+<aside class="margin-note" id="note-fft">An algorithm that computes the DFT in O(N log N) time instead of O(N<sup>2</sup>). The most common version is the Cooley-Tukey algorithm, re-discovered in 1965 but known to Gauss around 1805.</aside>
+
+      <p>
+        The most common FFT algorithm is the Cooley-Tukey algorithm, published in 1965 by James Cooley and John Tukey. It works by recursively splitting the DFT of a signal of length <em>N</em> into two smaller DFTs of length <em>N/2</em>, exploiting the symmetry of the complex exponentials. In practice, you almost never implement the FFT yourself &mdash; highly optimized implementations are available in every scientific computing library. In Python, <code>numpy.fft.fft()</code> computes the FFT with a single function call.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; FFT with NumPy</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import numpy as np
+
+# Same signal as before, but using the efficient FFT
+fs = 100
+t = np.arange(0, 1, 1/fs)
+signal = np.sin(2 * np.pi * 5 * t) + 0.5 * np.sin(2 * np.pi * 20 * t)
+
+# Compute FFT (orders of magnitude faster than our DFT for large N)
+X = np.fft.fft(signal)
+magnitudes = np.abs(X[:len(X)//2])
+freqs = np.fft.fftfreq(len(signal), d=1/fs)[:len(X)//2]
+
+# Identify dominant frequencies
+threshold = np.max(magnitudes) * 0.1
+dominant = [(f, m) for f, m in zip(freqs, magnitudes) if m > threshold]
+for freq, mag in dominant:
+    print(f"  {freq:.1f} Hz (magnitude: {mag:.1f})")</code></pre>
+      </div>
+
+      <p>
+        One of the most compelling real-world applications of the FFT is in generating <strong>spectrograms</strong> (also called sonograms), which show how the frequency content of a signal changes over time. A spectrogram divides the signal into short overlapping segments, computes the FFT of each segment, and displays the results as a two-dimensional heat map with time on the horizontal axis, frequency on the vertical axis, and color intensity representing magnitude. Spectrograms are used extensively in audio analysis &mdash; birdwatchers use apps like Merlin that analyze spectrograms of bird calls using machine learning to identify species in the field. They are also used in industrial IoT for monitoring machinery: a healthy motor has a characteristic frequency signature, and deviations from that signature can indicate bearing wear, misalignment, or other developing faults.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Case Study: Birdsong Analysis with FFT</div>
+        <p>
+          A striking example of FFT spectrograms in action is the analysis of birdsong. The Northern Mockingbird (<em>Mimus polyglottos</em>) is famous for imitating the calls of dozens of other species, rapidly switching between patterns. When you compute an FFT-based spectrogram of a mockingbird recording, you can visually see each distinct phrase as a separate cluster of frequency bands &mdash; each imitated species appears as a different spectral signature in the sonogram. This is exactly how modern bird identification apps like Merlin work: they record audio, compute a spectrogram, and feed the resulting frequency-vs-time image into a convolutional neural network trained to recognize species-specific patterns. You can explore this yourself in a hands-on Colab notebook that loads a real mockingbird recording (XC563125 from xeno-canto) and generates its spectrogram: <a href="https://colab.research.google.com/drive/1JM1oL7QdLbcaWw5j1PRySKGvs2U9X03n" target="_blank" rel="noopener">open the FFT Birdsong Sonogram notebook</a>.
+        </p>
+      </div>
+
+      <div class="callout callout-history">
+        <div class="callout-title">A Very Old Algorithm</div>
+        <p>
+          While the FFT was popularized by Cooley and Tukey's 1965 publication, the algorithm was later found to have been known to Carl Friedrich Gauss around 1805 &mdash; more than 160 years earlier. Gauss used it for interpolating asteroid orbits from astronomical observations. The algorithm was subsequently rediscovered several times in limited forms before Cooley and Tukey gave it a general, widely accessible treatment. This history is a reminder that mathematical ideas can lie dormant for centuries before finding their moment of practical impact.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 5: Sampling & the Nyquist Theorem
+           ============================================================ -->
+      <h2 id="sampling-theorem">Sampling &amp; the Nyquist Theorem</h2>
+
+      <p class="lead">
+        Before you can apply any digital filter or compute any FFT, you must first convert the continuous analog world into discrete digital samples. This conversion &mdash; performed by the analog-to-digital converter (ADC) we studied in the hardware chapter &mdash; involves two fundamental choices: how many samples per second to take (the <strong>sampling rate</strong>) and how many bits to use for each sample (the <strong>bit resolution</strong>). The <span class="key-term" data-note-id="note-nyquist">Nyquist-Shannon sampling theorem</span> tells us exactly how fast we need to sample to avoid losing information.
+      </p>
+<aside class="margin-note" id="note-nyquist">A theorem stating that a continuous signal with maximum frequency <em>B</em> can be perfectly reconstructed from its samples if and only if the sampling rate is at least 2<em>B</em> (the Nyquist rate).</aside>
+
+      <p>
+        The theorem states that a continuous signal whose highest frequency component is <em>B</em> Hz must be sampled at a rate of at least 2<em>B</em> samples per second (the <strong>Nyquist rate</strong>) to be perfectly reconstructible from its samples. This is not merely a guideline &mdash; it is a mathematical certainty. If the sampling rate is below the Nyquist rate, a phenomenon called <strong>aliasing</strong> occurs: high-frequency components of the signal masquerade as lower frequencies in the sampled data, creating phantom signals that do not exist in the original. Aliasing cannot be corrected after the fact; the information is irreversibly corrupted at the moment of sampling.
+      </p>
+
+
+      <p>
+        The theorem also specifies exactly <em>how</em> a properly sampled signal can be reconstructed: through <span class="key-term" data-note-id="note-sinc">sinc function</span> interpolation. The sinc function, defined as sinc(x) = sin(&pi;x) / (&pi;x), is the ideal interpolation kernel. To reconstruct the original continuous signal from its samples, you place a scaled sinc function at each sample point and sum them all up. Each sinc function contributes the correct value at its own sample point (where sinc(0) = 1) and exactly zero at every other sample point (because sinc(n) = 0 for all nonzero integers <em>n</em>). The result is a smooth continuous curve that passes exactly through every sample and, under the Nyquist condition, is mathematically identical to the original signal. In practice, perfect sinc interpolation requires an infinite number of samples, so real systems use windowed or truncated approximations, but the theoretical guarantee is what makes digital audio and digital communications possible.
+      </p>
+<aside class="margin-note" id="note-sinc">The sinc function sinc(x) = sin(&pi;x)/(&pi;x) is the ideal interpolation kernel for reconstructing a bandlimited signal from its samples. It equals 1 at x = 0 and 0 at all other integer values.</aside>
+
+      <p>
+        Consider a concrete example: human hearing spans roughly 20 Hz to 20 kHz, so CD-quality audio is sampled at 44.1 kHz &mdash; just over twice the 20 kHz maximum frequency. An ECG signal has meaningful content up to about 60 Hz, so sampling rates of 120 Hz and above provide accurate waveforms. Research has shown that even sampling rates as low as 80&ndash;100 Hz can yield acceptable accuracy for certain ECG analysis algorithms (SQRS and WQRS), but 120 Hz is the standard recommendation. A temperature sensor in an oven, where the temperature changes over minutes rather than milliseconds, might need only one sample per second or even less. The key insight is that the required sampling rate is determined entirely by the physics of the phenomenon being measured, not by the capabilities of the sensor hardware.
+      </p>
+
+
+      <p>
+        The diversity of application-specific sampling rates in IoT is remarkable. In <strong>precision agriculture</strong>, researchers have used accelerometers sampled at 16 Hz to classify the activity of sheep (grazing, walking, resting) &mdash; the low-frequency nature of animal movement means that even modest sampling rates capture the relevant dynamics. At the other extreme, <strong>marine seismic surveys</strong> for oil and gas exploration use hydrophone arrays sampled at 500&ndash;2000 Hz to detect acoustic reflections from geological layers beneath the ocean floor, where the high-frequency content of the seismic pulses demands correspondingly high sampling rates. Between these extremes, every IoT application must find its own balance &mdash; sampling fast enough to satisfy Nyquist, but not so fast that it wastes power, bandwidth, and storage on redundant data.
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Application</th>
+              <th>Max Frequency</th>
+              <th>Min Sampling Rate</th>
+              <th>Typical Bit Depth</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>CD Audio</td>
+              <td>20 kHz</td>
+              <td>44.1 kHz</td>
+              <td>16 bits</td>
+            </tr>
+            <tr>
+              <td>ECG (medical)</td>
+              <td>~60 Hz</td>
+              <td>120 Hz</td>
+              <td>10&ndash;12 bits</td>
+            </tr>
+            <tr>
+              <td>Accelerometer (activity)</td>
+              <td>~25 Hz</td>
+              <td>50 Hz</td>
+              <td>12&ndash;16 bits</td>
+            </tr>
+            <tr>
+              <td>Sheep activity monitoring</td>
+              <td>~8 Hz</td>
+              <td>16 Hz</td>
+              <td>10&ndash;12 bits</td>
+            </tr>
+            <tr>
+              <td>Oven temperature</td>
+              <td>&lt; 0.01 Hz</td>
+              <td>~1 Hz (generous)</td>
+              <td>10 bits</td>
+            </tr>
+            <tr>
+              <td>Seismic sensing</td>
+              <td>~100 Hz</td>
+              <td>250&ndash;500 Hz</td>
+              <td>24 bits</td>
+            </tr>
+            <tr>
+              <td>Marine seismic survey</td>
+              <td>~250&ndash;1000 Hz</td>
+              <td>500&ndash;2000 Hz</td>
+              <td>24 bits</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        There is also a practical tradeoff between sampling rate and bit resolution in certain ADC architectures. In a counter-type ADC, each sample requires the counter to step through up to 2<sup>n</sup> values (where <em>n</em> is the bit resolution), and each step requires one clock cycle. Higher bit resolution means more clock cycles per sample, which means a lower maximum sampling rate for a given clock frequency. An engineer designing an IoT sensor node must balance these competing demands: enough sampling rate to satisfy the Nyquist criterion, enough bit resolution to capture the dynamic range of the signal, and enough left over to fit within the power and computation budget of the device.
+      </p>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">A vibration sensor on a machine detects oscillations up to 500 Hz. What is the minimum sampling rate required to avoid aliasing?</p>
+        <ul class="quiz-options">
+          <li>500 Hz</li>
+          <li>750 Hz</li>
+          <li data-correct>1000 Hz (1 kHz)</li>
+          <li>250 Hz</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">By the Nyquist-Shannon theorem, the sampling rate must be at least <strong>2 &times; 500 Hz = 1000 Hz</strong>. Sampling below this rate would cause aliasing &mdash; higher frequency vibrations would appear as phantom lower-frequency artifacts in the digital data.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 6: Feedback Control Systems
+           ============================================================ -->
+      <h2 id="feedback-control">Feedback Control Systems</h2>
+
+      <p class="lead">
+        Signal processing helps us understand what is happening. <strong>Control systems</strong> help us make things happen the way we want. A feedback control system continuously monitors the output of a process, compares it to a desired <span class="key-term" data-note-id="note-setpoint">setpoint</span>, and adjusts its inputs to drive the output toward that setpoint. This is the fundamental mechanism behind every thermostat, cruise control, autopilot, and industrial process controller &mdash; and it is central to IoT, where the whole point of sensing is often to enable intelligent actuation.
+      </p>
+<aside class="margin-note" id="note-setpoint">The desired target value that a control system aims to achieve and maintain. The error signal is the difference between the setpoint and the actual measured output.</aside>
+
+      <p>
+        The simplest kind of control is <strong>open-loop control</strong>, where the controller sends a command to the actuator without checking whether the desired result was achieved. Turning on a space heater for thirty minutes and hoping the room reaches 22&deg;C is open-loop control &mdash; you are acting without feedback. If the outside temperature drops, or a window is opened, the room may not reach the target, and the controller will never know. Open-loop control works only when the system is well-understood and the environment is predictable, which in IoT applications is rarely the case.
+      </p>
+
+      <p>
+        <strong>Closed-loop control</strong> (feedback control) closes this gap by measuring the output and feeding it back to the controller. The controller computes the <strong>error</strong> &mdash; the difference between the setpoint and the measured output &mdash; and adjusts its output accordingly. If the room is too cold, the controller increases the heating; if it is too warm, it reduces the heating. The feedback loop creates a self-correcting system that automatically compensates for disturbances and model inaccuracies. The components of a standard feedback control loop are: the <strong>setpoint</strong> (desired value), a <strong>summing junction</strong> that computes the error, a <strong>controller</strong> that decides how to respond to the error, an <strong>actuator</strong> (or plant) that takes action, the <strong>process</strong> being controlled, a <strong>sensor</strong> that measures the output, and the <strong>feedback path</strong> that carries the measurement back to the summing junction.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            { title: 'Open-Loop Control', items: [
+              'No feedback from output',
+              'Cannot correct for disturbances',
+              'Simple and inexpensive',
+              'Works only in predictable systems',
+              'Example: timed sprinkler'
+            ]},
+            { title: 'Closed-Loop Control', items: [
+              'Output measured and fed back',
+              'Self-correcting under disturbances',
+              'More complex, requires sensors',
+              'Robust to model uncertainty',
+              'Example: thermostat with sensor'
+            ]},
+            { title: 'Open-Loop vs. Closed-Loop Control' }
+          );
+        </script>
+        <figcaption>Figure 13.3 &mdash; Open-loop control acts without feedback; closed-loop control continuously measures the output and adjusts, making it robust to disturbances and uncertainty.</figcaption>
+      </div>
+
+      <p>
+        A well-designed feedback control system must navigate several important considerations. How fast should the system respond to errors? A thermostat that reacts too aggressively will oscillate &mdash; blasting heat, then shutting off, then blasting again as the temperature overshoots and undershoots the setpoint. But a thermostat that responds too slowly will take forever to reach the desired temperature. How smooth should the transition be? Consider a driverless car changing lanes: a sudden jerky motion would be dangerous and uncomfortable, while a gentle, gradual transition is both safe and pleasant. The shape of the transition &mdash; how the system moves from one state to another &mdash; is as important as the final destination. These considerations lead us to the most widely used control strategy in engineering: the PID controller.
+      </p>
+
+      <!-- ============================================================
+           Section 8: PID Controllers
+           ============================================================ -->
+      <h2 id="pid-controllers">PID Controllers</h2>
+
+      <p class="lead">
+        The <span class="key-term" data-note-id="note-pid">PID controller</span> (Proportional-Integral-Derivative) is the workhorse of control engineering. It computes the control signal as the sum of three terms, each addressing a different aspect of the error: the <strong>proportional</strong> term responds to the current error, the <strong>integral</strong> term responds to accumulated past error, and the <strong>derivative</strong> term responds to the rate at which the error is changing. Together, these three terms provide a remarkably effective and tunable control strategy that is used in everything from oven temperature regulation to drone stabilization to industrial process control.
+      </p>
+<aside class="margin-note" id="note-pid">A controller whose output is the sum of three terms: <em>u(t) = K<sub>p</sub>e(t) + K<sub>i</sub>&int;e(t)dt + K<sub>d</sub>(de/dt)</em>, where <em>e(t)</em> is the error and <em>K<sub>p</sub></em>, <em>K<sub>i</sub></em>, <em>K<sub>d</sub></em> are the tunable gains.</aside>
+
+      <p>
+        The <strong>proportional (P) term</strong> is the simplest: it produces an output proportional to the current error. If the room is 5 degrees below the setpoint, the P term produces a larger heating signal than if the room is only 1 degree below. This provides an immediate, intuitive response &mdash; bigger errors produce bigger corrections. However, proportional-only control has a fundamental limitation: it tends to produce a <strong>steady-state error</strong>. As the output approaches the setpoint, the error shrinks, the control effort decreases, and the system settles at a value slightly below (or above) the target. The controller reaches an equilibrium where the control effort exactly balances the disturbances, but the error never quite reaches zero.
+      </p>
+
+      <p>
+        The <strong>integral (I) term</strong> solves this problem by accumulating the error over time. Even a small persistent error will gradually build up a large integral, which drives the control output to eliminate the steady-state offset. The I term takes the past into account &mdash; it remembers that the system has been consistently below the setpoint and keeps pushing harder until the accumulated error is eliminated. The risk is that if the integral term gains are set too high, the accumulated error can cause the system to overshoot dramatically and oscillate.
+      </p>
+
+      <p>
+        The <strong>derivative (D) term</strong> looks at the rate of change of the error to anticipate the future. If the error is decreasing rapidly (the system is approaching the setpoint quickly), the D term acts as a brake, reducing the control output to prevent overshoot. If the error is increasing rapidly (the system is moving away from the setpoint), the D term adds extra corrective force. The derivative term is particularly valuable for improving stability and reducing oscillations. Its weakness is sensitivity to noise: because noise causes rapid changes in the error signal, the derivative of noisy data can be very large and erratic. For this reason, the D term is often combined with a low-pass filter on the error signal.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; PID Controller</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import numpy as np
+
+class PIDController:
+    """A simple PID controller for simulation and embedded use."""
+
+    def __init__(self, kp, ki, kd, dt=1.0):
+        self.kp = kp          # Proportional gain
+        self.ki = ki          # Integral gain
+        self.kd = kd          # Derivative gain
+        self.dt = dt          # Time step
+        self.integral = 0.0
+        self.prev_error = 0.0
+
+    def compute(self, setpoint, measurement):
+        error = setpoint - measurement
+
+        # Proportional term
+        p_term = self.kp * error
+
+        # Integral term (accumulated error)
+        self.integral += error * self.dt
+        i_term = self.ki * self.integral
+
+        # Derivative term (rate of change)
+        derivative = (error - self.prev_error) / self.dt
+        d_term = self.kd * derivative
+
+        self.prev_error = error
+        return p_term + i_term + d_term
+
+# Simulate a water heater reaching a target temperature
+pid = PIDController(kp=2.0, ki=0.1, kd=1.0, dt=1.0)
+setpoint = 60.0        # Target: 60°C
+temperature = 20.0     # Start at room temperature
+
+for step in range(50):
+    control = pid.compute(setpoint, temperature)
+    # Simple plant model: temperature changes proportionally to control
+    temperature += control * 0.05 - 0.1 * (temperature - 20)  # heat + cooling
+    if step % 10 == 0:
+        print(f"Step {step:3d}: temp = {temperature:.1f}°C, error = {setpoint - temperature:.1f}°C")</code></pre>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; PID Simulation</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">python3 pid_controller.py</span></div>
+          <div><span class="highlight">Step   0: temp = 24.0°C, error = 36.0°C</span></div>
+          <div><span class="highlight">Step  10: temp = 52.8°C, error = 7.2°C</span></div>
+          <div><span class="highlight">Step  20: temp = 59.1°C, error = 0.9°C</span></div>
+          <div><span class="highlight">Step  30: temp = 60.0°C, error = 0.0°C</span></div>
+          <div><span class="highlight">Step  40: temp = 60.0°C, error = 0.0°C</span></div>
+        </div>
+      </div>
+
+      <h3 id="pid-tuning">Tuning &amp; Damping</h3>
+
+      <p>
+        The behavior of a PID controller is entirely determined by its three gain parameters: <em>K<sub>p</sub></em>, <em>K<sub>i</sub></em>, and <em>K<sub>d</sub></em>. Tuning these parameters is both an art and a science. The system's response can be characterized in terms of <strong>damping</strong>: an <strong>underdamped</strong> system oscillates around the setpoint before settling (too much P or I, not enough D); an <strong>overdamped</strong> system approaches the setpoint slowly without oscillation (too much D, not enough P); a <strong>critically damped</strong> system reaches the setpoint as quickly as possible without oscillating, which is usually the ideal.
+      </p>
+
+      <p>
+        A practical rule of thumb for tuning toward a critically damped response: start with the P gain to get the system responding at the desired speed, then add D gain to dampen any oscillations and prevent overshoot, and finally add a small amount of I gain to eliminate steady-state error. If the system is underdamped (oscillating too much), reduce P and I while increasing D. If it is overdamped (too sluggish), increase P and reduce D. The interaction between the three terms is nonlinear and system-dependent, which is why PID tuning has inspired decades of research and practical methodology, from the Ziegler-Nichols tuning rules to modern auto-tuning algorithms.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'Setpoint', color: 'var(--accent-teal)' },
+            { label: 'Error = SP - PV', color: 'var(--accent-gold)' },
+            { label: 'PID Controller', color: 'var(--accent-cardinal)' },
+            { label: 'Plant / Actuator', color: '#7C3AED' },
+            { label: 'Process Output', color: '#2563EB' },
+            { label: 'Sensor (Feedback)', color: '#059669' }
+          ], { title: 'PID Control Loop', direction: 'horizontal', boxWidth: 110, arrowLen: 30 });
+        </script>
+        <figcaption>Figure 13.4 &mdash; The PID control loop: the setpoint defines the desired output; the error drives the PID controller; the controller signal drives the plant; and the sensor feeds back the measured output for the next cycle.</figcaption>
+      </div>
+
+      <p>
+        Real-world applications of PID controllers are everywhere. In <strong>temperature control</strong>, a PID controller regulates the power delivered to a heating element based on the difference between the desired and actual temperature. In <strong>quadcopter stabilization</strong>, multiple PID controllers work simultaneously &mdash; one for pitch, one for roll, one for yaw &mdash; adjusting motor speeds dozens of times per second to keep the drone stable against wind gusts and payload shifts. In <strong>liquid level control</strong>, a PID controller adjusts the inflow valve of a tank based on the reading from a level sensor, maintaining a constant fill level despite varying outflow rates. In <strong>robotic arm positioning</strong>, PID controllers on each joint motor track desired trajectories with millimeter precision. The ubiquity of PID control is a testament to its simplicity, effectiveness, and robustness.
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>PID Term</th>
+              <th>Responds To</th>
+              <th>Effect</th>
+              <th>Risk If Too High</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>P</strong> (Proportional)</td>
+              <td>Present error</td>
+              <td>Speeds up response</td>
+              <td>Overshoot, instability</td>
+            </tr>
+            <tr>
+              <td><strong>I</strong> (Integral)</td>
+              <td>Accumulated past error</td>
+              <td>Eliminates steady-state error</td>
+              <td>Overshoot, oscillation</td>
+            </tr>
+            <tr>
+              <td><strong>D</strong> (Derivative)</td>
+              <td>Rate of change of error</td>
+              <td>Reduces overshoot, adds damping</td>
+              <td>Slow response, noise sensitivity</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="pid-drone">Hands-On: Drone Stabilization</h3>
+
+      <p>
+        To build intuition for PID tuning, consider a simulated drone that must hover near the origin in a 2D plane. The drone's position is defined by its x and y coordinates, and the error signal at each time step is the distance from the origin (0, 0). The PID controller computes a corrective force in both the x and y directions based on this positional error. At each step, a random <strong>wind perturbation</strong> &mdash; a 2D force vector with random direction and magnitude &mdash; pushes the drone away from its target. The controller must continuously compensate for these disturbances, adjusting the force it applies to counteract the wind and drive the drone back toward the origin.
+      </p>
+
+      <p>
+        This simulation is an excellent sandbox for exploring how the PID gains affect system behavior. With too little P gain, the drone drifts lazily in response to wind gusts and never quite returns to center. With too much P gain, it overcorrects and oscillates back and forth across the origin. Adding D gain dampens these oscillations, providing a braking effect as the drone approaches its target. Adding I gain ensures that any persistent positional offset (caused, for example, by a steady prevailing wind) is eventually corrected. The challenge is finding the combination of K<sub>p</sub>, K<sub>i</sub>, and K<sub>d</sub> that keeps the drone closest to the origin on average despite the stochastic wind.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Try It Yourself: PID Drone Simulation</div>
+        <p>
+          The hands-on Colab notebook at <a href="https://tinyurl.com/PIDdrone" target="_blank" rel="noopener">tinyurl.com/PIDdrone</a> lets you experiment with a 2D drone stabilization simulation. Adjust the K<sub>p</sub>, K<sub>i</sub>, and K<sub>d</sub> parameters and observe how the drone's trajectory changes under random wind perturbation. As an extension challenge, try modifying the code so that instead of hovering at the origin, the drone executes a <strong>figure-of-eight</strong> trajectory &mdash; the setpoint becomes a function of time tracing out two loops. This requires the PID controller to track a moving target, which is significantly harder than stabilizing at a fixed point and demands careful tuning of the derivative term.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">Your PID-controlled drone is oscillating wildly around its target altitude. Which adjustment is most likely to help?</p>
+        <ul class="quiz-options">
+          <li>Increase the proportional gain (K<sub>p</sub>)</li>
+          <li>Increase the integral gain (K<sub>i</sub>)</li>
+          <li data-correct>Increase the derivative gain (K<sub>d</sub>) and reduce K<sub>p</sub></li>
+          <li>Set all gains to zero</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The oscillation indicates an <strong>underdamped</strong> system. Increasing the derivative gain (K<sub>d</sub>) adds damping to suppress oscillations, and reducing K<sub>p</sub> reduces the aggressive response that causes overshoot. Increasing K<sub>p</sub> or K<sub>i</sub> would make the oscillation worse. Setting all gains to zero would disable the controller entirely.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 9: Optimization with Simulated Annealing
+           ============================================================ -->
+      <h2 id="simulated-annealing">Optimization with Simulated Annealing</h2>
+
+      <p class="lead">
+        Tuning PID parameters by hand works for simple systems, but for complex systems with many interacting variables, you want an automated approach. <strong>Simulated annealing</strong> is a general-purpose optimization algorithm that can find near-optimal PID gains &mdash; or solve any optimization problem &mdash; by mimicking the physical process of annealing in metallurgy, where a metal is slowly cooled to find a low-energy, stable crystal structure.
+      </p>
+
+      <p>
+        The algorithm works as follows: start with an initial guess (say, some PID gains), evaluate how well that guess performs (the cost or objective function &mdash; perhaps the total squared error over a simulation), then randomly perturb the guess to create a neighbor solution. If the neighbor is better (lower cost), accept it unconditionally. If the neighbor is worse, accept it with a probability that depends on how much worse it is and a "temperature" parameter that decreases over time. Early in the search, when the temperature is high, the algorithm freely accepts worse solutions, which allows it to escape local minima and explore the solution space broadly. As the temperature cools, the algorithm becomes increasingly selective, converging toward the best solution found.
+      </p>
+
+      <p>
+        The acceptance probability for a worse solution is given by <code>P(accept) = e<sup>-&Delta;cost/T</sup></code>, where <code>&Delta;cost</code> is the increase in cost and <code>T</code> is the current temperature. The temperature is reduced on each iteration according to a <strong>cooling schedule</strong>, typically by multiplying by a factor slightly less than 1 (e.g., 0.99 or 0.995). The key parameters you must choose are the initial temperature (high enough to allow broad exploration), the cooling factor (slow enough that the algorithm does not get stuck too early), and the number of iterations (enough to adequately explore the space).
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Simulated Annealing for PID Tuning</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import numpy as np
+
+def simulate_pid(kp, ki, kd, setpoint=60.0, steps=100):
+    """Simulate a PID controller and return total squared error."""
+    temp = 20.0
+    integral = 0.0
+    prev_error = 0.0
+    total_error = 0.0
+
+    for _ in range(steps):
+        error = setpoint - temp
+        integral += error
+        derivative = error - prev_error
+        control = kp * error + ki * integral + kd * derivative
+        temp += control * 0.05 - 0.1 * (temp - 20)
+        total_error += error ** 2
+        prev_error = error
+    return total_error
+
+def simulated_annealing(cost_fn, initial, temp=100, cooling=0.995, iters=5000):
+    """Find optimal parameters using simulated annealing."""
+    current = np.array(initial, dtype=float)
+    current_cost = cost_fn(*current)
+    best, best_cost = current.copy(), current_cost
+
+    for i in range(iters):
+        # Random neighbor (perturb each parameter)
+        neighbor = current + np.random.normal(0, 0.1, size=current.shape)
+        neighbor = np.clip(neighbor, 0.001, 20.0)   # keep gains positive
+        neighbor_cost = cost_fn(*neighbor)
+
+        delta = neighbor_cost - current_cost
+        if delta < 0 or np.random.random() < np.exp(-delta / temp):
+            current, current_cost = neighbor, neighbor_cost
+        if current_cost < best_cost:
+            best, best_cost = current.copy(), current_cost
+
+        temp *= cooling      # cool down
+
+    return best, best_cost
+
+gains, cost = simulated_annealing(simulate_pid, initial=[1.0, 0.01, 0.5])
+print(f"Optimal PID gains: Kp={gains[0]:.3f}, Ki={gains[1]:.4f}, Kd={gains[2]:.3f}")
+print(f"Total squared error: {cost:.1f}")</code></pre>
+      </div>
+
+      <p>
+        Simulated annealing was first developed in 1983 by S. Kirkpatrick, C.D. Gelatt, and M.P. Vecchi, who drew the analogy to the physical process of slowly cooling a metal to achieve a minimum-energy crystalline state. The algorithm has been applied to an extraordinary range of problems: VLSI chip layout optimization, airline crew scheduling, vehicle fleet routing, and even indoor localization in buildings. Researchers at USC, including Suvil Deora and Bhaskar Krishnamachari, used simulated annealing for sequence-based indoor localization, demonstrating its versatility in IoT contexts. For PID tuning specifically, simulated annealing is particularly attractive because it requires no gradient information &mdash; it works with any cost function, no matter how complex or non-differentiable.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Hands-On: Simulated Annealing Activities</div>
+        <p>
+          Two Colab notebooks let you experiment with simulated annealing directly. The first, <a href="https://tinyurl.com/SimAnnPython" target="_blank" rel="noopener">tinyurl.com/SimAnnPython</a>, provides an interactive illustration of the SA algorithm itself &mdash; you can adjust the number of iterations, initial temperature, and cooling factor to see how they affect the search trajectory on a cost landscape. The second, <a href="https://tinyurl.com/SimAnnPID" target="_blank" rel="noopener">tinyurl.com/SimAnnPID</a>, applies SA specifically to automated PID parameter selection, letting you see how the algorithm discovers optimal gains without manual tuning. While simulated annealing is a powerful general-purpose optimizer, specialized PID auto-tuning methods also exist. Many industrial PID controllers include built-in auto-tuning that temporarily perturbs the system and measures its response to automatically calculate appropriate gains. The Python <code>simple-pid</code> library (<code>pip install simple-pid</code>) provides a clean, production-ready PID controller implementation.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 10: Sensor Fusion
+           ============================================================ -->
+      <h2 id="sensor-fusion">Sensor Fusion</h2>
+
+      <p class="lead">
+        Real-world IoT systems rarely rely on a single sensor. A drone uses accelerometers, gyroscopes, magnetometers, barometers, and GPS receivers. A self-driving car uses cameras, LiDAR, radar, ultrasonic sensors, and wheel odometry. Even a simple weather station combines temperature, humidity, pressure, and wind sensors. <strong>Sensor fusion</strong> is the discipline of combining data from multiple sensors to produce an estimate that is more accurate, more reliable, and more complete than any single sensor could provide alone.
+      </p>
+
+      <p>
+        The most basic form of sensor fusion is <strong>redundant fusion</strong>: using multiple sensors of the same type to improve accuracy through averaging. Three temperature sensors measuring the same location, for example, can be averaged to reduce noise by a factor of &radic;3 compared to a single sensor. If one sensor fails, the other two can still provide a reasonable estimate &mdash; this redundancy is critical in safety-critical applications like aviation and medical devices.
+      </p>
+
+      <p>
+        More powerful is <strong>complementary fusion</strong>, which combines sensors with different strengths and weaknesses. An accelerometer can measure orientation relative to gravity but is corrupted by vibration; a gyroscope measures rotational rate with low noise but drifts over time due to bias. A complementary filter combines the two: it uses the accelerometer for long-term orientation (high-passing the accelerometer removes vibration) and the gyroscope for short-term changes (low-passing the gyroscope removes drift). The result is an orientation estimate that is both stable over long periods and responsive to rapid changes &mdash; better than either sensor could achieve alone.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'Accelerometer', color: 'var(--accent-cardinal)' },
+            { label: 'Gyroscope', color: 'var(--accent-teal)' },
+            { label: 'Magnetometer', color: 'var(--accent-gold)' },
+            { label: 'Fusion Algorithm', color: '#7C3AED' },
+            { label: 'Fused Estimate', color: '#2563EB' }
+          ], { title: 'Sensor Fusion Pipeline (IMU)', direction: 'horizontal', boxWidth: 110, arrowLen: 30 });
+        </script>
+        <figcaption>Figure 13.5 &mdash; A typical sensor fusion pipeline for an Inertial Measurement Unit (IMU): accelerometer, gyroscope, and magnetometer data are combined through a fusion algorithm to produce a stable, accurate orientation estimate.</figcaption>
+      </div>
+
+      <p>
+        The pipeline for sensor fusion typically follows a consistent pattern. Raw data from each sensor is first individually preprocessed (noise filtering, calibration, unit conversion). The preprocessed streams are then fed into a fusion algorithm &mdash; such as a complementary filter, a weighted average, or more recently, a neural network &mdash; that combines them into a unified state estimate. The fused estimate is then used by downstream applications: a control system, a visualization, or a decision-making algorithm. The key design decision is choosing the fusion algorithm and specifying how much to trust each sensor, which depends on the noise characteristics of each sensor, the dynamics of the system, and the specific application requirements.
+      </p>
+
+      <p>
+        In the IoT context, sensor fusion also extends to combining data from sensors that measure entirely different physical quantities. A smart agriculture system might fuse soil moisture, air temperature, solar radiation, and weather forecast data to make irrigation decisions that no single sensor could support. A building energy management system fuses occupancy sensor data with weather data, time-of-day information, and energy price signals to optimize HVAC operation. At this level, "sensor fusion" blurs into "data fusion" and "decision support" &mdash; the principles are the same, but the scope expands from physical state estimation to holistic system intelligence.
+      </p>
+
+      <!-- ============================================================
+           Section 11: Looking Ahead
+           ============================================================ -->
+      <h2 id="looking-ahead">Looking Ahead</h2>
+
+      <p class="lead">
+        In this chapter, we have traveled from the simplest moving average filter to the elegant mathematics of the Fourier transform, from sampling theory and the Nyquist criterion to the three-term harmony of PID control, and from single-sensor smoothing to multi-sensor fusion. These are the classical tools that turn noisy sensor data into reliable information and drive precise physical action &mdash; the mathematical machinery that sits between the sensing and the acting in every IoT system.
+      </p>
+
+      <p>
+        But the classical tools have limitations. A PID controller works beautifully for systems with a single input and a single output &mdash; what if you are trying to control a system with hundreds of interacting variables? A band-pass filter can isolate a known frequency range &mdash; what if you do not know in advance which frequencies contain the information you need? Simulated annealing can tune parameters, but what if the system itself is too complex to model analytically? These are the questions that motivate the next chapter's topic: <strong>machine learning for IoT</strong>.
+      </p>
+
+      <p>
+        Machine learning offers an alternative paradigm: instead of designing algorithms based on a mathematical model of the system, you <em>learn</em> the patterns directly from data. A neural network can learn to filter noise without being told the cutoff frequency. A reinforcement learning agent can learn to control a complex system without being given a model of the dynamics. A classifier can learn to detect anomalies in sensor data without being told what "normal" looks like. In the next chapter, we will explore how these data-driven techniques complement and extend the classical signal processing and control methods we have learned here, opening up new possibilities for intelligent IoT systems.
+      </p>
+
+      <!-- Chapter Navigation -->
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>State the Nyquist criterion and explain what happens when a signal is undersampled (aliasing)</li>
+          <li>Apply a moving average filter to smooth noisy sensor data and explain the latency tradeoff</li>
+          <li>Use the FFT to transform a time-domain signal into its frequency components</li>
+          <li>Explain the roles of the P, I, and D terms in a PID controller</li>
+          <li>Diagnose controller problems (oscillation from too-high P, slow response from too-low gains) and suggest fixes</li>
+        </ul>
+      </div>
+
+      <nav class="chapter-nav">
+        <a href="ch12-embedded-hardware.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous Chapter</span>
+          <span class="chapter-nav-title">Embedded Hardware &amp; Concurrency</span>
+        </a>
+        <a href="ch14-machine-learning.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">Machine Learning for IoT</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

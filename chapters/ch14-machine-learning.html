@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 14: Machine Learning for IoT - The Internet of Things</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#from-data-to-decisions">From Data to Decisions</a></li>
+        <li><a href="#supervised-vs-unsupervised">Supervised vs. Unsupervised Learning</a></li>
+        <li><a href="#classification-problem">The Classification Problem</a></li>
+        <li><a href="#decision-trees">Decision Trees</a></li>
+        <li><a href="#k-nearest-neighbors">k-Nearest Neighbors</a></li>
+        <li><a href="#neural-networks">Neural Networks and Deep Learning</a></li>
+<li><a href="#training-and-overfitting">Training, Testing, and Overfitting</a></li>
+        <li><a href="#evaluation-metrics">Evaluation Metrics</a></li>
+        <li><a href="#scikit-learn-on-rpi">Scikit-learn on the Raspberry Pi</a></li>
+        <li><a href="#edge-vs-cloud">ML at the Edge vs. in the Cloud</a></li>
+        <li><a href="#looking-ahead">Looking Ahead</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 14</span>
+        <h1>Machine Learning for IoT</h1>
+        <p class="chapter-subtitle">Teaching devices to learn from data: from classification algorithms and model training to deploying intelligence at the edge of the network.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 16 (slides 17&ndash;38), 17, 18</span>
+          <span>~25 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 3 (Python, NumPy), Chapter 13 (signal processing basics).</em></p>
+        <ul>
+          <li>Distinguish between supervised, unsupervised, and reinforcement learning paradigms</li>
+          <li>Explain the k-Nearest Neighbors algorithm and apply it to a sensor classification task</li>
+          <li>Train a decision tree and interpret its rules for IoT data</li>
+          <li>Evaluate model performance using accuracy, precision, recall, and confusion matrices</li>
+          <li>Describe the challenges of deploying ML models on resource-constrained edge devices</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: From Data to Decisions
+           ============================================================ -->
+      <h2 id="from-data-to-decisions">From Data to Decisions</h2>
+
+      <p class="lead">
+        Imagine a temperature sensor on a factory floor that has been faithfully reporting readings every five seconds for the past six months. You have gigabytes of data, neatly timestamped and stored in a database. But data alone does not keep machines running or prevent catastrophic failures. The real question is: can the sensor <em>learn</em> what &ldquo;normal&rdquo; looks like, so that it can raise an alarm the moment something goes wrong? This is the promise of machine learning for the Internet of Things &mdash; transforming raw sensor streams into intelligent decisions, automatically and at scale.
+      </p>
+
+      <p>
+        In traditional programming, a human engineer writes explicit rules: if the temperature exceeds 85&deg;C, trigger an alert. This works when the rules are simple and well-understood. But the real world is messy. What if the dangerous pattern is not a single threshold but a subtle combination of rising temperature, increasing vibration, and declining pressure that unfolds over twenty minutes? No human could write rules for every possible failure mode across thousands of machines. <span class="key-term" data-note-id="note-machine-learning">Machine learning</span> flips the script: instead of giving the computer rules, we give it data &mdash; lots of data &mdash; and let the algorithm discover the patterns itself. The input is data plus desired outputs (labels), and the output is a model &mdash; a set of learned rules that can be applied to new, unseen data.
+      </p>
+<aside class="margin-note" id="note-machine-learning">A field of computer science concerned with algorithms that allow machines to learn patterns from data, rather than being explicitly programmed with rules.</aside>
+
+      <p>
+        Machine learning is one subfield within the broader discipline of <strong>Artificial Intelligence</strong> (AI) &mdash; the field concerned with developing the ability of computers to perform tasks commonly associated with intelligent humans, including the ability to perceive the environment, reason, discover meaning, generalize, and learn from experience. AI encompasses many subfields: computer vision, natural language processing, reasoning, planning, expert systems, robotics, and &mdash; the focus of this chapter &mdash; machine learning. Understanding where ML sits in this landscape helps clarify both its power and its boundaries.
+      </p>
+
+      <p>
+        This distinction between traditional programming and machine learning is fundamental. In traditional programming, you provide inputs and rules, and the computer produces outputs. In machine learning, you provide inputs and the correct outputs (the training data), and the computer produces the rules (the model). Once trained, that model can process new inputs it has never seen before and produce useful predictions. For IoT systems, this means a sensor node can go beyond merely reporting raw numbers to actually understanding what those numbers mean &mdash; detecting anomalies, classifying activities, predicting equipment failures, and making autonomous decisions without waiting for instructions from a distant cloud server.
+      </p>
+
+      <p>
+        The range of IoT applications that benefit from machine learning is vast and growing. Smart agriculture systems use soil moisture, temperature, and humidity data to predict crop irrigation needs. Predictive maintenance systems in factories monitor vibration and acoustic signatures to detect bearing wear weeks before a failure occurs. Wearable health monitors classify heart rhythms to alert patients and doctors to dangerous arrhythmias. Smart cities analyze traffic flow patterns to optimize signal timing. In every case, the pattern is the same: sensors generate data, features are extracted, a model is trained on historical examples, and that model is deployed to make real-time decisions. The specific algorithm and deployment strategy vary, but the ML pipeline remains remarkably consistent across domains.
+      </p>
+
+      <p>
+        The marriage of ML and IoT is particularly powerful because IoT devices generate enormous volumes of data from the physical world &mdash; exactly the kind of data that machine learning algorithms thrive on. Every accelerometer reading from a wearable, every vibration measurement from an industrial motor, every pixel captured by a security camera is potential training data. The challenge, as we shall see throughout this chapter, is selecting the right algorithm, preparing the data carefully, avoiding common pitfalls like overfitting, and deciding where the model should actually run: on the tiny device itself, on a nearby gateway, or in the cloud.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'Collect Data' },
+            { label: 'Preprocess' },
+            { label: 'Extract Features' },
+            { label: 'Train Model' },
+            { label: 'Evaluate' },
+            { label: 'Deploy' }
+          ], { title: 'The Machine Learning Pipeline' });
+        </script>
+        <figcaption>Figure 14.1 &mdash; The ML pipeline: from raw sensor data collection through preprocessing, feature extraction, model training, evaluation, and finally deployment on target hardware.</figcaption>
+      </div>
+
+      <p>
+        The supervised learning process can be described more precisely as a five-step recipe. First, you <strong>define a model family</strong> &mdash; a class of functions, such as linear models, decision trees, or neural networks &mdash; and choose a model size (number of parameters). Second, for any fixed set of parameter values <em>w</em>, the model defines a specific function: output = <em>f<sub>w</sub></em>(inputs). Third, given training data, you define a <span class="key-term" data-note-id="note-loss-function">loss function</span> that quantifies how far the model&rsquo;s predictions are from the true labels. Fourth, <strong>training</strong> becomes an optimization problem: search through the space of parameters <em>w</em> to find the values <em>w</em>* that minimize the loss. Finally, you deploy the trained model <em>f<sub>w*</sub></em> to classify or predict on new input data. This framework unifies every supervised learning algorithm, from logistic regression to deep neural networks.
+      </p>
+<aside class="margin-note" id="note-loss-function">A mathematical function that measures how wrong a model&rsquo;s predictions are. Training seeks to minimize this loss. Common examples include mean squared error (for regression) and cross-entropy (for classification).</aside>
+
+      <div class="info-box">
+        <h4>Two Key Loss Functions</h4>
+        <p><strong>Binary Cross-Entropy</strong> (for classification): Given a true label <em>y</em> &isin; {0, 1} and predicted probability <em>p</em> &isin; [0, 1]:</p>
+        <p style="text-align: center;"><code>L(y, p) = -[y &middot; log(p) + (1 - y) &middot; log(1 - p)]</code></p>
+        <p>When the model is confident and correct, the loss is near zero. When confident and <em>wrong</em>, the loss is very large &mdash; a strong penalty that drives learning.</p>
+        <p><strong>Mean Squared Error</strong> (for regression): Given a true value <em>y</em> and prediction <em>y&#770;</em>:</p>
+        <p style="text-align: center;"><code>L(y, y&#770;) = (y - y&#770;)&sup2;</code></p>
+        <p>MSE penalizes larger errors quadratically, making it sensitive to outliers. Both loss functions are minimized during training using <strong>gradient descent</strong> &mdash; iteratively adjusting model parameters in the direction that reduces the loss.</p>
+      </div>
+
+      <div class="callout callout-history">
+        <div class="callout-title">The Dartmouth Conference, 1956</div>
+        <p>
+          The term &ldquo;Artificial Intelligence&rdquo; was coined at the Dartmouth Summer Research Project on Artificial Intelligence in 1956, organized by John McCarthy and Marvin Minsky. McCarthy brought together top researchers from mathematics, engineering, psychology, and other fields for an open-ended discussion about whether machines could be made to think. That eight-week workshop laid the intellectual foundation for everything we now call AI &mdash; including the machine learning techniques we apply to IoT data today. Seventy years later, the sensors generating the data would have seemed like science fiction to those pioneers, but the core question remains the same: can a machine learn from experience?
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 2: Supervised vs. Unsupervised Learning
+           ============================================================ -->
+      <h2 id="supervised-vs-unsupervised">Supervised vs. Unsupervised Learning</h2>
+
+      <p class="lead">
+        Machine learning is a broad field with many subfields, but at the highest level, the algorithms divide into three major categories based on the kind of data they learn from and the kind of feedback they receive. Understanding these categories is essential before diving into specific algorithms, because the category determines which problems you can solve and what kind of data you need to collect.
+      </p>
+
+      <p>
+        In <span class="key-term" data-note-id="note-supervised-learning">supervised learning</span>, the algorithm learns from <strong>labeled data</strong> &mdash; examples where the correct answer is already known. Imagine you have a dataset of a thousand sensor readings from an industrial motor, and a technician has labeled each reading as either &ldquo;healthy&rdquo; or &ldquo;faulty.&rdquo; The supervised learning algorithm studies these labeled examples, discovers the patterns that distinguish healthy from faulty, and builds a model that can classify new, unlabeled readings. The word &ldquo;supervised&rdquo; comes from the idea that a teacher (the labels) is guiding the learning process. Supervised learning is by far the most common approach in IoT applications because sensors often produce data that can be labeled through manual inspection, historical maintenance records, or domain expertise.
+      </p>
+<aside class="margin-note" id="note-supervised-learning">Learning from annotated examples where each input is paired with the correct output label. The algorithm discovers a mapping from inputs to outputs.</aside>
+
+      <p>
+        In <span class="key-term" data-note-id="note-unsupervised-learning">unsupervised learning</span>, the algorithm receives data <em>without</em> labels and must discover structure on its own. The classic unsupervised task is <strong>clustering</strong>: given a set of data points, group them into clusters such that points within a cluster are more similar to each other than to points in other clusters. The <strong>K-Means</strong> algorithm is the workhorse of clustering. It works by: (1) choosing <em>k</em> initial cluster centers (centroids), (2) assigning each data point to the nearest centroid, (3) recomputing each centroid as the mean of its assigned points, and (4) repeating steps 2&ndash;3 until the assignments stabilize. The objective is to minimize the total distance between each observation and its cluster&rsquo;s centroid. Unsupervised learning is invaluable when labeling data is expensive or impossible. USC researchers have applied clustering to taxi trip data, discovering natural zones of activity across a city without any predefined labels. Similarly, unsupervised deep clustering of seismic data has been used to monitor the Ross Ice Shelf in Antarctica, grouping seismic signals to identify different types of geological events without prior knowledge of what those events look like.
+      </p>
+<aside class="margin-note" id="note-unsupervised-learning">Learning from unlabeled data, where the algorithm must discover hidden patterns, clusters, or structure without being told the correct answers.</aside>
+
+      <p>
+        The third category is <strong>reinforcement learning</strong> (RL), where an agent learns to make decisions by interacting with an environment through trial and error. The agent observes the current state, takes an action, receives a reward (or penalty), and adjusts its strategy to maximize cumulative reward over time. We explore RL in depth &mdash; including AlphaGo, robotic manipulation, and IoT channel selection &mdash; in <a href="ch15-rl-genai.html">Chapter 15</a>.
+      </p>
+
+      <p>
+        Modern generative AI and large language models like GPT-4 and Claude use a combination of all three paradigms: self-supervised pre-training on massive text corpora, supervised fine-tuning on curated examples, and reinforcement learning from human feedback (RLHF). We cover <a href="ch15-rl-genai.html">generative AI in Chapter 15</a>. But for IoT applications running on constrained devices, supervised learning with classical algorithms is the most common starting point &mdash; interpretable, computationally lightweight, and remarkably effective on well-structured sensor data.
+      </p>
+
+      <p>
+        It is worth noting that the boundaries between these categories are not always rigid in practice. A common IoT workflow is to use unsupervised clustering to discover natural groupings in unlabeled sensor data, then have a domain expert assign labels to those clusters, and finally train a supervised classifier using those labels. Semi-supervised learning combines small amounts of labeled data with large amounts of unlabeled data, which is practical when labeling is expensive (requiring a technician to inspect each sensor event) but raw sensor data is abundant. The toolbox of machine learning is broad, and the best practitioners draw from multiple paradigms as the problem demands.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTreeDiagram({
+            label: 'Machine Learning',
+            color: 'var(--accent-cardinal)',
+            children: [
+              { label: 'Supervised', color: 'var(--accent-teal)', children: [
+                { label: 'Classification', color: 'var(--accent-gold)' },
+                { label: 'Regression', color: 'var(--accent-gold)' }
+              ]},
+              { label: 'Unsupervised', color: 'var(--accent-teal)', children: [
+                { label: 'Clustering', color: 'var(--accent-gold)' },
+                { label: 'Dimensionality Reduction', color: 'var(--accent-gold)' }
+              ]},
+              { label: 'Reinforcement', color: 'var(--accent-teal)', children: [
+                { label: 'Policy Learning', color: 'var(--accent-gold)' },
+                { label: 'Value Estimation', color: 'var(--accent-gold)' }
+              ]}
+            ]
+          }, { title: 'Machine Learning Taxonomy', nodeWidth: 120 });
+        </script>
+        <figcaption>Figure 14.2 &mdash; The three major branches of machine learning. Supervised learning (with labeled data) is the most common approach for IoT classification and regression tasks.</figcaption>
+      </div>
+
+      <!-- ============================================================
+           Section 3: The Classification Problem
+           ============================================================ -->
+      <h2 id="classification-problem">The Classification Problem</h2>
+
+      <p class="lead">
+        Of all the tasks that supervised learning can perform, <span class="key-term" data-note-id="note-classification">classification</span> is the one most directly relevant to IoT. Classification means assigning an input to one of a fixed set of discrete categories &mdash; or <em>classes</em>. Is this email spam or not spam? Is this vibration pattern normal or indicative of bearing failure? Is the person wearing this smartwatch walking, running, or sitting? Every classification problem starts with a dataset where each example is described by a set of <strong>features</strong> (the input variables) and associated with a <strong>label</strong> (the correct class).
+      </p>
+<aside class="margin-note" id="note-classification">The task of categorizing an input into one of a discrete set of classes based on its features. Binary classification has two classes; multi-class has three or more.</aside>
+
+      <p>
+        In the simplest case, <strong>binary classification</strong>, there are exactly two classes: positive and negative, healthy and faulty, spam and not-spam. Each input is a vector of feature values &mdash; for example, a sensor reading might be described by its mean value, standard deviation, peak frequency, and duration. The classifier&rsquo;s job is to learn a <strong>decision boundary</strong> that separates the two classes in the feature space. If you imagine plotting the data points in a two-dimensional space (one feature on each axis), the decision boundary is a line (or curve) that divides the plane into two regions: one for each class. Points on one side are classified as positive; points on the other side are classified as negative.
+      </p>
+
+      <p>
+        <strong>Multi-class classification</strong> extends this to three or more classes. Instead of just &ldquo;normal&rdquo; versus &ldquo;anomalous,&rdquo; a multi-class classifier might distinguish between &ldquo;walking,&rdquo; &ldquo;running,&rdquo; &ldquo;cycling,&rdquo; and &ldquo;sitting&rdquo; based on accelerometer data from a wearable device. The decision boundaries become more complex &mdash; the feature space is partitioned into multiple regions, one for each class. But the fundamental idea is the same: learn a mapping from feature vectors to class labels using training data, then apply that mapping to new inputs.
+      </p>
+
+      <p>
+        Real-world IoT classification applications are everywhere. Medical devices use ECG and skin conductance data to detect anxiety levels. Smart home systems classify audio signals to distinguish between a doorbell, a smoke alarm, and a dog barking. Industrial sensors classify vibration patterns to predict which specific component of a machine is about to fail. Agricultural drones classify aerial images to identify diseased crops. In each case, the pipeline is the same: collect sensor data, extract meaningful features, train a classifier on labeled examples, and deploy the model to make predictions on new data in real time.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createScatterPlotDiagram(
+            [
+              // Class 0: "Normal" — clustered in lower-left
+              {x: 1.2, y: 1.5, cls: 0}, {x: 1.8, y: 2.0, cls: 0}, {x: 2.1, y: 1.2, cls: 0},
+              {x: 1.5, y: 2.5, cls: 0}, {x: 2.5, y: 1.8, cls: 0}, {x: 1.0, y: 2.2, cls: 0},
+              {x: 2.0, y: 2.8, cls: 0}, {x: 1.7, y: 1.0, cls: 0}, {x: 2.3, y: 2.3, cls: 0},
+              {x: 1.4, y: 1.8, cls: 0}, {x: 2.8, y: 2.0, cls: 0}, {x: 1.9, y: 2.6, cls: 0},
+              // Class 1: "Anomalous" — clustered in upper-right
+              {x: 5.0, y: 5.2, cls: 1}, {x: 5.5, y: 4.8, cls: 1}, {x: 4.8, y: 5.5, cls: 1},
+              {x: 5.2, y: 5.8, cls: 1}, {x: 6.0, y: 5.0, cls: 1}, {x: 4.5, y: 5.0, cls: 1},
+              {x: 5.8, y: 5.5, cls: 1}, {x: 5.3, y: 4.5, cls: 1}, {x: 4.9, y: 6.0, cls: 1},
+              {x: 6.2, y: 5.3, cls: 1}, {x: 5.6, y: 6.2, cls: 1}, {x: 5.1, y: 4.2, cls: 1}
+            ],
+            [
+              { label: 'Normal', color: 'var(--accent-teal)' },
+              { label: 'Anomalous', color: 'var(--accent-cardinal)' }
+            ],
+            {
+              title: 'Binary Classification of Sensor Data',
+              xLabel: 'Feature 1 (e.g., Temperature)',
+              yLabel: 'Feature 2 (e.g., Vibration)',
+              xRange: [0, 7],
+              yRange: [0, 7]
+            }
+          );
+        </script>
+        <figcaption>Figure 14.3 &mdash; Binary classification: sensor readings plotted in a two-dimensional feature space. A decision boundary separates &ldquo;normal&rdquo; readings (teal) from &ldquo;anomalous&rdquo; readings (cardinal). The classifier&rsquo;s job is to learn this boundary from training data.</figcaption>
+      </div>
+
+      <p>
+        The formulation of supervised learning can be expressed precisely. Each input is a multi-dimensional vector &langle;x<sub>1</sub>, x<sub>2</sub>, &hellip; x<sub>n</sub>&rangle;, where each x<sub>i</sub> represents a feature. During training, each input vector is associated with an output label <em>y</em>. The goal is to learn a function <em>f</em>(x<sub>1</sub>, x<sub>2</sub>, &hellip; x<sub>n</sub>) that produces the correct label for inputs the model has never seen before. The quality of the model depends critically on the choice of features, the quantity and quality of training data, and the algorithm used to learn the function. In the sections that follow, we will explore several of the most important classification algorithms, each with different strengths and tradeoffs.
+      </p>
+
+      <p>
+        It is worth emphasizing that <strong>feature engineering</strong> &mdash; the art of selecting and transforming raw sensor data into informative input features &mdash; often matters more than the choice of algorithm. Raw accelerometer readings at 100 Hz are not directly useful for activity classification; but statistical summaries computed over a sliding window (mean, variance, interquartile range, spectral entropy, dominant frequency) compress hundreds of raw samples into a compact feature vector that captures the essential characteristics of the motion. A simple classifier trained on well-engineered features will often outperform a complex model trained on poorly chosen features. Domain expertise &mdash; understanding what the sensor data means in the physical world &mdash; is your greatest asset when building ML systems for IoT.
+      </p>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">A smartwatch collects accelerometer data and needs to determine whether the wearer is &ldquo;walking,&rdquo; &ldquo;running,&rdquo; &ldquo;cycling,&rdquo; or &ldquo;stationary.&rdquo; What type of ML problem is this?</p>
+        <ul class="quiz-options">
+          <li>Binary classification</li>
+          <li data-correct>Multi-class classification</li>
+          <li>Regression</li>
+          <li>Unsupervised clustering</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>Multi-class classification.</strong> There are four discrete categories (walking, running, cycling, stationary), so this is classification (not regression, which predicts continuous values). Since there are more than two classes, it is multi-class rather than binary. It is supervised, not unsupervised, because the training data includes labels for each activity.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 4: Decision Trees
+           ============================================================ -->
+      <h2 id="decision-trees">Decision Trees</h2>
+
+      <p class="lead">
+        Of all the classification algorithms, the <span class="key-term" data-note-id="note-decision-tree">decision tree</span> is perhaps the most intuitive. A decision tree classifies an input by asking a series of yes-or-no questions about its features, with each answer leading to a further question until a final classification is reached. If you have ever played the game Twenty Questions, you already understand the basic idea. The tree starts at the root node, which asks the most informative question about the data, and branches downward until it reaches a leaf node that provides the classification.
+      </p>
+<aside class="margin-note" id="note-decision-tree">A supervised learning algorithm that makes predictions by following a tree of binary decisions on input features. Each internal node tests a feature, each branch represents a decision, and each leaf assigns a class label.</aside>
+
+      <p>
+        Consider a concrete example from IoT. Suppose you want to classify whether a room in a smart building is occupied based on sensor readings: temperature, CO<sub>2</sub> level, and light intensity. A decision tree might learn the following structure: first, check if the CO<sub>2</sub> level exceeds 600 ppm. If yes, the room is likely occupied. If no, check if the light intensity is above 300 lux. If the light is high, the room might still be occupied (someone just arrived and the CO<sub>2</sub> has not risen yet). If both CO<sub>2</sub> is low and light is dim, classify the room as unoccupied. Each node in the tree represents a test on a single feature, each branch represents the outcome of that test, and each leaf represents a class prediction.
+      </p>
+
+      <p>
+        The key question in building a decision tree is: at each node, which feature should we test, and what threshold should we use? The algorithm answers this by measuring how much each possible split reduces the <strong>impurity</strong> of the resulting subsets. A commonly used measure is the <strong>Gini impurity</strong>, which quantifies how often a randomly chosen element from a subset would be incorrectly classified if it were randomly labeled according to the distribution of labels in that subset. At each step, the algorithm chooses the feature and threshold that produce the greatest reduction in impurity &mdash; the split that most cleanly separates the classes. This greedy, top-down approach builds the tree one level at a time, always making the locally optimal choice.
+      </p>
+
+      <p>
+        Decision trees have several advantages that make them attractive for IoT applications. They are inherently interpretable: you can look at the tree and understand exactly why a particular prediction was made, which is crucial in applications like medical monitoring or industrial safety where decisions need to be explainable. They handle both numerical and categorical features without requiring normalization. They are fast at prediction time &mdash; classifying a new input simply requires walking from the root to a leaf, which takes time proportional to the depth of the tree. And they naturally capture non-linear relationships between features, since the combination of sequential threshold tests can carve out complex decision regions in the feature space.
+      </p>
+
+      <p>
+        However, decision trees have a significant weakness: they are prone to <strong>overfitting</strong>. A tree that is allowed to grow without limits will eventually memorize the training data perfectly, creating a leaf for every single training example. Such a tree will perform brilliantly on the training data but poorly on new data, because it has learned the noise in the training set rather than the underlying patterns. To mitigate overfitting, practitioners limit tree depth, require a minimum number of samples at each leaf, or use <strong>pruning</strong> techniques that remove branches that do not significantly improve performance. We will return to the topic of overfitting in detail later in this chapter.
+      </p>
+
+      <p>
+        An important extension of decision trees is the <strong>Random Forest</strong>, an ensemble method that trains many decision trees on random subsets of both the data and the features, then combines their predictions through majority voting. The randomness injected into each tree reduces the correlation between trees, which in turn reduces overfitting. Random forests are widely used in practice because they retain the interpretability benefits of individual trees while achieving significantly better generalization. In scikit-learn, switching from a <code>DecisionTreeClassifier</code> to a <code>RandomForestClassifier</code> requires changing just one line of code, and the improvement in test accuracy is often substantial.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTreeDiagram({
+            label: 'CO\u2082 > 600 ppm?',
+            color: 'var(--accent-cardinal)',
+            children: [
+              { label: 'Occupied', color: 'var(--accent-teal)' },
+              { label: 'Light > 300 lux?', color: 'var(--accent-cardinal)', children: [
+                { label: 'Occupied', color: 'var(--accent-teal)' },
+                { label: 'Temp > 23\u00b0C?', color: 'var(--accent-cardinal)', children: [
+                  { label: 'Occupied', color: 'var(--accent-teal)' },
+                  { label: 'Unoccupied', color: 'var(--accent-gold)' }
+                ]}
+              ]}
+            ]
+          }, { title: 'Decision Tree: Room Occupancy', nodeWidth: 130 });
+        </script>
+        <figcaption>Figure 14.4 &mdash; A decision tree for room occupancy classification. Each internal node tests a sensor feature against a threshold, and each leaf provides the predicted class. The tree is read from top (root) to bottom (leaves).</figcaption>
+      </div>
+
+      <!-- ============================================================
+           Section 5: k-Nearest Neighbors
+           ============================================================ -->
+      <h2 id="k-nearest-neighbors">k-Nearest Neighbors</h2>
+
+      <p class="lead">
+        While decision trees learn an explicit set of rules during training, <strong>k-Nearest Neighbors</strong> (k-NN) takes a fundamentally different approach: it does not learn anything during training at all. Instead, it memorizes the entire training dataset and classifies new inputs by looking at which training examples are closest to them. The intuition is simple and powerful &mdash; tell me who your neighbors are, and I will tell you who you are.
+      </p>
+
+      <p>
+        Here is how k-NN works in practice. When a new, unlabeled data point arrives, the algorithm computes the distance between that point and every point in the training set. It then identifies the <em>k</em> nearest neighbors &mdash; the <em>k</em> training points that are closest to the new point &mdash; and assigns the new point to whichever class is most common among those neighbors. If <em>k</em> = 5 and three of the five nearest neighbors are labeled &ldquo;faulty&rdquo; while two are labeled &ldquo;normal,&rdquo; the algorithm classifies the new point as &ldquo;faulty.&rdquo; The distance metric is typically Euclidean distance, though other metrics like Manhattan distance or cosine similarity can be used depending on the application.
+      </p>
+
+      <p>
+        The choice of <em>k</em> is critical and represents a fundamental tradeoff. A small value of <em>k</em> (such as <em>k</em> = 1) makes the classifier very sensitive to local patterns and noise: a single mislabeled training point can cause incorrect predictions for all nearby inputs. A large value of <em>k</em> smooths out noise but can blur the boundaries between classes, potentially classifying a point based on distant, irrelevant neighbors. In practice, odd values of <em>k</em> are preferred for binary classification (to avoid ties), and the optimal value is typically found through cross-validation &mdash; testing different values of <em>k</em> and seeing which performs best on held-out data.
+      </p>
+
+      <p>
+        The strengths of k-NN are its simplicity, its ability to handle complex decision boundaries without specifying a functional form, and the fact that it requires no training time at all. But these advantages come with significant costs for IoT applications. The algorithm must store the entire training dataset in memory, which is problematic on a Raspberry Pi with limited RAM, let alone on a microcontroller. Prediction time scales linearly with the size of the training set, because every new classification requires computing distances to every stored point. And k-NN is sensitive to the <strong>curse of dimensionality</strong> &mdash; as the number of features grows, the concept of &ldquo;nearest neighbor&rdquo; becomes less meaningful because all points tend to be roughly equidistant in very high-dimensional spaces. Despite these limitations, k-NN remains a valuable baseline algorithm and a useful tool for small-to-medium datasets on devices with sufficient memory.
+      </p>
+
+      <p>
+        For IoT sensor data, k-NN works well when the feature space is relatively low-dimensional (say, five to twenty features extracted from a sliding window of sensor readings) and the dataset is not too large (thousands rather than millions of points). It is particularly useful for activity recognition, where accelerometer readings within a time window are summarized into statistical features like mean, variance, and peak frequency, and the resulting feature vectors cluster naturally by activity type.
+      </p>
+
+      <p>
+        One practical consideration for k-NN in IoT is feature scaling. Because k-NN relies on distance calculations, features with larger numerical ranges will dominate the distance metric. If one feature ranges from 0 to 1000 (e.g., light intensity in lux) and another ranges from 0 to 1 (e.g., normalized humidity), the first feature will effectively determine which neighbors are &ldquo;nearest&rdquo; while the second is ignored. The standard remedy is to normalize all features to the same scale before applying k-NN, typically using min-max scaling (mapping each feature to the [0, 1] range) or standardization (subtracting the mean and dividing by the standard deviation). Scikit-learn&rsquo;s <code>StandardScaler</code> makes this straightforward.
+      </p>
+
+      <!-- ============================================================
+           Section 6: Neural Networks and Deep Learning
+           ============================================================ -->
+      <h2 id="neural-networks">Neural Networks and Deep Learning</h2>
+
+      <p class="lead">
+        A single computational unit &mdash; or <em>neuron</em> &mdash; takes weighted inputs, applies a non-linear function, and produces an output. A <strong>neural network</strong> is what you get when you connect many of these units into layers. Each unit (or &ldquo;neuron&rdquo;) computes a weighted sum of its inputs, adds a bias, and passes the result through an <span class="key-term" data-note-id="note-activation-function">activation function</span>. By stacking layers of such neurons &mdash; an input layer, one or more hidden layers, and an output layer &mdash; neural networks can learn arbitrarily complex, non-linear decision boundaries. This architecture is also known as a <strong>multi-layer perceptron</strong> (MLP) or feedforward neural network.
+      </p>
+<aside class="margin-note" id="note-activation-function">A non-linear function applied to the output of each neuron, such as sigmoid, tanh, or ReLU. Activation functions are essential for neural networks to learn non-linear patterns.</aside>
+
+      <p>
+        The power of neural networks is guaranteed by a remarkable mathematical result called the <strong>Universal Approximation Theorem</strong>: a feedforward neural network with a single hidden layer containing a sufficient number of neurons can approximate <em>any</em> continuous function to arbitrary accuracy. In practice, using multiple hidden layers (which is what &ldquo;deep learning&rdquo; means) tends to be more efficient than using a single very wide layer. The choice of architecture &mdash; how many layers, how many neurons per layer, which activation functions to use &mdash; remains something of an art, guided by experimentation and domain knowledge.
+      </p>
+
+      <p>
+        A classic illustration is the <strong>XOR problem</strong>. A single-layer perceptron (one neuron) can learn AND and OR &mdash; both are linearly separable &mdash; but it cannot compute XOR, because no single straight line separates the positive cases (0,1) and (1,0) from the negative cases (0,0) and (1,1). However, a two-layer MLP with two hidden neurons can solve XOR perfectly. The first hidden layer creates two new features that transform the input space so that XOR becomes linearly separable in the hidden representation. This example, which historically stalled neural network research for a decade, demonstrates precisely why hidden layers and non-linear activation functions are essential.
+      </p>
+
+      <div class="info-box">
+        <h4>Activation Functions</h4>
+        <p>Each neuron applies a non-linear <strong>activation function</strong> to its weighted sum. Common choices include:</p>
+        <ul>
+          <li><strong>Sigmoid:</strong> &sigma;(x) = 1/(1+e<sup>-x</sup>) &mdash; outputs in (0,1), used in output layers for binary classification. Can suffer from vanishing gradients in deep networks.</li>
+          <li><strong>Tanh:</strong> tanh(x) &mdash; outputs in (-1,1), zero-centered, often better than sigmoid for hidden layers.</li>
+          <li><strong>ReLU:</strong> max(0, x) &mdash; the modern default for hidden layers. Fast to compute, avoids vanishing gradients, but &ldquo;dead neurons&rdquo; can occur when inputs are always negative.</li>
+        </ul>
+        <p>The choice of activation function affects training speed, gradient flow, and the kinds of patterns the network can learn. ReLU and its variants (Leaky ReLU, GELU) dominate modern deep learning.</p>
+      </div>
+
+      <p>
+        Training a neural network means finding the set of weights that minimizes a loss function over the training data. The standard algorithm for this is <strong>backpropagation</strong>, which computes the gradient of the loss with respect to each weight and then updates the weights in the direction that reduces the loss. This process repeats over many passes through the training data (called <em>epochs</em>) until the loss converges to a minimum. Modern frameworks like TensorFlow and Keras make it possible to define and train neural networks in just a few lines of code, abstracting away the mathematical details of gradient computation and optimization.
+      </p>
+
+      <p>
+        For IoT applications, neural networks offer tremendous power but come with tradeoffs. A trained neural network with multiple hidden layers requires significantly more memory and computation than a decision tree or logistic regression model. Training typically requires a GPU and large amounts of data. However, once trained, the model can be compressed and optimized for deployment on edge devices through techniques like quantization (reducing weight precision from 32-bit to 8-bit), pruning (removing unimportant connections), and knowledge distillation (training a smaller &ldquo;student&rdquo; model to mimic a larger &ldquo;teacher&rdquo;). Frameworks like TensorFlow Lite are specifically designed to run neural network inference on microcontrollers and mobile devices.
+      </p>
+
+      <p>
+        Specialized neural network architectures have been developed for particular data types. <strong>Convolutional Neural Networks</strong> (CNNs) are designed for image data. A CNN works by applying learned <strong>filters</strong> (small matrices, typically 3&times;3 or 5&times;5) that slide across the image, detecting spatial features like edges, textures, and shapes. Each <strong>convolutional layer</strong> produces a set of feature maps; <strong>pooling layers</strong> then downsample these maps to reduce dimensionality, and <strong>fully connected layers</strong> at the end combine the extracted features for classification. This architecture &mdash; convolution, pooling, repeat, then classify &mdash; is the backbone of modern computer vision.
+      </p>
+
+      <p>
+        The <strong>YOLO</strong> (You Only Look Once) object detection system can identify and localize objects in images at 45 fps on a Titan X GPU, with the fast version reaching <strong>150 fps</strong> and less than <strong>25 ms</strong> of latency &mdash; fast enough for real-time video from an IoT security camera. Originally trained on 20 object classes, YOLO can be retrained on custom datasets for domain-specific applications. <strong>DensePose</strong> extends object detection to dense human pose estimation, mapping every pixel of a person to a 3D body surface model &mdash; enabling applications from gesture-controlled IoT interfaces to physical therapy monitoring. For cloud-based vision, the <strong>Google Cloud Vision API</strong> provides deep learning inference as a service: upload an image and receive detected objects, faces, text, and labels without managing any infrastructure.
+      </p>
+
+      <p>
+        <strong>Recurrent Neural Networks</strong> (RNNs) and their variants (LSTMs, GRUs) are designed for sequential data like time series from sensors. And the <strong>Transformer</strong> architecture, introduced in the landmark 2017 paper &ldquo;Attention Is All You Need&rdquo; &mdash; co-authored by three USC alumni &mdash; has revolutionized natural language processing and underpins today&rsquo;s large language models.
+      </p>
+
+      <p>
+        For wearable IoT applications, neural networks have shown particular promise. Research at USC, including Emily Zhou&rsquo;s undergraduate senior thesis in 2023, demonstrated how supervised learning models can detect high and low anxiety conditions using physiological signals from wearable sensors &mdash; specifically ECG and skin conductance data. The pipeline involves collecting raw sensor data, extracting time-domain and frequency-domain features, and training a classifier to distinguish between mental states. This kind of application illustrates how ML transforms raw physiological signals into clinically meaningful assessments, potentially enabling continuous mental health monitoring through a device no larger than a wristwatch.
+      </p>
+
+      <div class="info-box">
+        <h4>Hands-On: Neural Network Classification with Keras</h4>
+        <p>Build and train an MLP classifier using <strong>TensorFlow/Keras</strong> on the <strong>Pima Indians Diabetes Dataset</strong> (768 samples, 8 medical features, binary outcome). This Colab notebook walks you through defining layers, compiling with binary cross-entropy loss, training, and evaluating:</p>
+        <p><a href="https://colab.research.google.com/drive/1V7EJAbejQepdemYTUXSEORpXZFM9R0Rr" target="_blank">Open Keras MLP Classification Colab</a></p>
+        <p>Key steps: define a <code>Sequential</code> model with Dense layers and ReLU activation, compile with <code>adam</code> optimizer and <code>binary_crossentropy</code> loss, call <code>model.fit()</code>, and evaluate with <code>model.evaluate()</code>.</p>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">From Perceptron to Transformer: A USC Connection</div>
+        <p>
+          The &ldquo;Attention Is All You Need&rdquo; paper that introduced the Transformer architecture in 2017 had eight co-authors, three of whom are USC alumni: Niki Parmar (MS &rsquo;15), Ashish Vaswani (PhD &rsquo;14), and Barret Zoph (BS &rsquo;16). The Transformer replaced recurrent architectures with a self-attention mechanism that processes all positions in a sequence simultaneously, enabling massive parallelism during training. This architectural innovation made it possible to train the enormous language models &mdash; GPT-4, Claude, Gemini &mdash; that have since transformed computing. For IoT, Transformers are beginning to appear in time-series analysis tasks, though their computational requirements currently limit them to cloud-based or powerful edge deployments.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Training, Testing, and the Danger of Overfitting
+           ============================================================ -->
+      <h2 id="training-and-overfitting">Training, Testing, and the Danger of Overfitting</h2>
+
+      <p class="lead">
+        Training a machine learning model is only half the battle. The true measure of a model is not how well it performs on the data it was trained on, but how well it generalizes to <em>new, unseen data</em>. A model that memorizes the training set will appear to perform perfectly during training but fail miserably in deployment &mdash; a phenomenon known as <span class="key-term" data-note-id="note-overfitting">overfitting</span>. Understanding and preventing overfitting is one of the most important skills in applied machine learning.
+      </p>
+<aside class="margin-note" id="note-overfitting">When a model learns the noise and idiosyncrasies of the training data rather than the underlying pattern, resulting in poor performance on new data. The model has memorized rather than generalized.</aside>
+
+      <p>
+        The standard defense against overfitting is to split your data into separate sets: a <strong>training set</strong> for learning the model&rsquo;s parameters, a <strong>validation set</strong> for tuning hyperparameters (like tree depth or the value of <em>k</em> in k-NN), and a <strong>test set</strong> for final evaluation. The test set is your impartial judge &mdash; data the model has never seen during any phase of development. A common split is 60% training, 20% validation, and 20% testing, though the exact proportions depend on dataset size. Critically, the test set must not be used to make any decisions about the model; it exists solely to provide an unbiased estimate of real-world performance.
+      </p>
+
+      <p>
+        When data is scarce &mdash; a common situation in IoT, where collecting and labeling sensor data can be expensive &mdash; <strong>cross-validation</strong> provides a more efficient alternative. In <em>k</em>-fold cross-validation (not to be confused with k-NN), the dataset is divided into <em>k</em> equal partitions. The model is trained <em>k</em> times, each time using <em>k</em>&minus;1 partitions for training and the remaining partition for validation. The results are averaged across all <em>k</em> runs, giving a more reliable estimate of performance than a single train/test split. Five-fold or ten-fold cross-validation is common practice.
+      </p>
+
+      <p>
+        The signs of overfitting are distinctive. During training, both training error and validation error decrease as the model learns useful patterns. But at some point, the training error continues to decrease while the validation error begins to <em>increase</em> &mdash; the model has started memorizing noise in the training data rather than discovering generalizable patterns. The gap between training performance and validation performance is the hallmark of overfitting. In a decision tree, overfitting manifests as a tree that is too deep, with leaves that each contain only one or two training examples. In k-NN with <em>k</em>&thinsp;=&thinsp;1, every training point is a decision boundary unto itself. In a neural network, overfitting shows up when a model with too many parameters fits the training data perfectly but produces wild predictions for slightly different inputs.
+      </p>
+
+      <p>
+        There are several practical techniques for combating overfitting. <strong>Regularization</strong> adds a penalty term to the loss function that discourages overly complex models &mdash; for example, penalizing large weights in logistic regression or neural networks. <strong>Early stopping</strong> monitors validation loss during training and stops the process when validation performance begins to degrade. <strong>Dropout</strong>, used in neural networks, randomly disables a fraction of neurons during each training step, forcing the network to learn robust representations that do not depend on any single neuron. And sometimes the simplest solution is the best: <strong>collecting more data</strong> is the most reliable way to improve generalization, because a larger training set makes it harder for the model to memorize individual examples.
+      </p>
+
+      <p>
+        For IoT practitioners, the practical lesson is clear: <strong>always evaluate your model on data it has not seen during training.</strong> It is tempting to report training accuracy &mdash; &ldquo;our model achieves 99% accuracy!&rdquo; &mdash; but this number is meaningless if the model was tested on the same data it was trained on. Only test set performance, measured on genuinely held-out data, tells you how the model will behave when deployed on a real sensor in the real world.
+      </p>
+
+      <p>
+        There is an additional subtlety that is especially relevant for IoT data: <strong>temporal leakage</strong>. Sensor data is inherently sequential &mdash; readings at time <em>t</em> are correlated with readings at time <em>t</em>&minus;1 and <em>t</em>+1. If you randomly split a time series into training and test sets, you may have training examples immediately adjacent in time to test examples, which inflates test performance because the model effectively &ldquo;sees&rdquo; the future through temporal correlations. The solution is to split data chronologically: train on older data and test on newer data, mimicking how the model will actually be used in deployment. This is sometimes called a <strong>time-based split</strong>, and it provides a much more honest estimate of real-world performance.
+      </p>
+
+      <!-- ============================================================
+           Section 9: Evaluation Metrics
+           ============================================================ -->
+      <h2 id="evaluation-metrics">Evaluation Metrics</h2>
+
+      <p class="lead">
+        Once you have trained a classifier and evaluated it on a test set, you need to quantify how well it performs. The most natural metric is <strong>accuracy</strong> &mdash; the fraction of test examples that the model classifies correctly. But accuracy can be dangerously misleading, especially for the kinds of imbalanced datasets that are common in IoT. If 99% of sensor readings are normal and only 1% indicate a fault, a model that simply predicts &ldquo;normal&rdquo; for every input achieves 99% accuracy while completely failing at the task it was designed for. We need more nuanced metrics.
+      </p>
+
+      <p>
+        The foundation of classifier evaluation is the <span class="key-term" data-note-id="note-confusion-matrix">confusion matrix</span>, a simple table that breaks down predictions into four categories for binary classification. <strong>True Positives</strong> (TP) are cases where the model correctly predicted the positive class. <strong>True Negatives</strong> (TN) are cases where the model correctly predicted the negative class. <strong>False Positives</strong> (FP) are cases where the model incorrectly predicted positive when the true class was negative (also called &ldquo;false alarms&rdquo; or &ldquo;Type I errors&rdquo;). <strong>False Negatives</strong> (FN) are cases where the model incorrectly predicted negative when the true class was positive (also called &ldquo;missed detections&rdquo; or &ldquo;Type II errors&rdquo;). Every prediction falls into exactly one of these four categories.
+      </p>
+<aside class="margin-note" id="note-confusion-matrix">A table showing the counts of true positives, false positives, true negatives, and false negatives. It provides a complete picture of classifier performance beyond simple accuracy.</aside>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createMatrixDiagram(
+            ['Actual Positive', 'Actual Negative'],
+            ['Predicted Positive', 'Predicted Negative'],
+            [
+              ['True Positive (TP)', 'False Negative (FN)'],
+              ['False Positive (FP)', 'True Negative (TN)']
+            ],
+            { title: 'Confusion Matrix', cellWidth: 140, labelWidth: 130 }
+          );
+        </script>
+        <figcaption>Figure 14.5 &mdash; The confusion matrix for binary classification. Every prediction falls into one of four categories: TP, TN, FP, or FN. All evaluation metrics are derived from these four counts.</figcaption>
+      </div>
+
+      <p>
+        From the confusion matrix, we derive several important metrics. <strong>Accuracy</strong> = (TP + TN) / (TP + TN + FP + FN) &mdash; the proportion of all predictions that were correct. <strong>Precision</strong> = TP / (TP + FP) &mdash; of all the examples the model labeled positive, how many actually were positive? High precision means few false alarms. <strong>Recall</strong> (also called <strong>sensitivity</strong>) = TP / (TP + FN) &mdash; of all the actually positive examples, how many did the model catch? High recall means few missed detections. <strong>Specificity</strong> = TN / (TN + FP) &mdash; of all the actually negative examples, how many did the model correctly identify as negative?
+      </p>
+
+      <p>
+        The tradeoff between precision and recall is central to many IoT applications. Consider a smoke detector (a binary classifier for fire). High recall is critical &mdash; you never want to miss a real fire (false negative). But if recall is achieved by making the detector extremely sensitive, it will produce many false alarms (low precision), crying wolf at every piece of burnt toast. Conversely, a very precise detector that only triggers when it is absolutely certain there is a fire will have few false alarms but might miss smoldering fires that produce less smoke. The right balance depends on the application: for a fire detector, recall is paramount; for an email spam filter, precision matters more (you would rather see a few spam emails than have important messages sent to the junk folder).
+      </p>
+
+      <p>
+        The <strong>F1 score</strong> is the harmonic mean of precision and recall, providing a single number that balances both: F1 = 2 &middot; (Precision &middot; Recall) / (Precision + Recall). When you need a single metric to compare classifiers and both types of errors matter, the F1 score is a good choice. For multi-class classification, these metrics can be computed per-class and then averaged (macro-average treats all classes equally; micro-average weights by class frequency).
+      </p>
+
+      <p>
+        In scikit-learn, generating a complete evaluation report is a single function call. The <code>classification_report()</code> function takes the true labels and predicted labels and prints precision, recall, F1 score, and support (the number of samples in each class) in a clean tabular format. The <code>confusion_matrix()</code> function returns the raw matrix of counts, which you can visualize as a heatmap for quick inspection. Getting into the habit of examining these detailed metrics &mdash; rather than just glancing at overall accuracy &mdash; will save you from deploying models that look good on paper but fail in the ways that matter most for your application.
+      </p>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">A medical IoT device for detecting heart arrhythmias classifies 1000 ECG readings. It produces 40 true positives, 5 false positives, 10 false negatives, and 945 true negatives. What is the recall?</p>
+        <ul class="quiz-options">
+          <li>40 / (40 + 5) = 88.9%</li>
+          <li data-correct>40 / (40 + 10) = 80.0%</li>
+          <li>(40 + 945) / 1000 = 98.5%</li>
+          <li>945 / (945 + 5) = 99.5%</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>Recall = TP / (TP + FN) = 40 / (40 + 10) = 80%.</strong> Recall measures the fraction of actual positive cases that were correctly identified. The first option (88.9%) is the precision (TP / (TP + FP)). The third (98.5%) is the accuracy. The fourth (99.5%) is the specificity. For a medical device, 80% recall means 10 out of 50 arrhythmias were missed &mdash; likely unacceptable, motivating a model with higher recall even at the cost of more false alarms.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 10: Scikit-learn on the Raspberry Pi
+           ============================================================ -->
+      <h2 id="scikit-learn-on-rpi">Scikit-learn on the Raspberry Pi</h2>
+
+      <p class="lead">
+        The beauty of modern machine learning tooling is that the same libraries used by data scientists on powerful workstations run perfectly well on a Raspberry Pi. <strong>Scikit-learn</strong>, the most popular Python library for classical machine learning, provides a consistent, well-designed API for everything from data preprocessing to model training to evaluation. Let us walk through a complete example &mdash; from data loading to trained classifier &mdash; that you can run on your Pi right now.
+      </p>
+
+      <p>
+        First, make sure scikit-learn is installed on your Raspberry Pi. It is available through pip and typically installs without issues on Raspberry Pi OS. We will also use NumPy for numerical operations and the built-in datasets module for a ready-made classification dataset. The classic <strong>Iris dataset</strong> &mdash; 150 flower measurements across three species, with four features per sample &mdash; is a perfect starting point for learning the scikit-learn workflow.
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Install scikit-learn</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">pi@raspberrypi:~ $ </span><span class="command">pip3 install scikit-learn numpy</span></div>
+          <div class="output">Collecting scikit-learn</div>
+          <div class="output">  Downloading scikit_learn-1.4.0-cp311-cp311-linux_aarch64.whl</div>
+          <div class="output">Installing collected packages: scikit-learn</div>
+          <div class="output"><span class="highlight">Successfully installed scikit-learn-1.4.0</span></div>
+        </div>
+      </div>
+
+      <p>
+        The scikit-learn workflow follows a consistent pattern: load data, split into training and test sets, create a model object, call <code>fit()</code> to train, call <code>predict()</code> to classify new inputs, and evaluate the results. This pattern is the same regardless of which algorithm you use &mdash; you can swap a decision tree for logistic regression for a random forest just by changing one line of code. Here is a complete example that trains three different classifiers and compares their accuracy on the same test set.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; classify_iris.py</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report
+
+# 1. Load the Iris dataset (150 samples, 4 features, 3 classes)
+iris = load_iris()
+X, y = iris.data, iris.target
+print(f"Dataset: {X.shape[0]} samples, {X.shape[1]} features")
+print(f"Classes: {list(iris.target_names)}")
+
+# 2. Split into 80% training, 20% testing
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+print(f"Training: {len(X_train)} samples | Testing: {len(X_test)} samples")
+
+# 3. Train three different classifiers
+classifiers = {
+    "Decision Tree": DecisionTreeClassifier(max_depth=4, random_state=42),
+    "k-NN (k=5)":   KNeighborsClassifier(n_neighbors=5),
+    "Logistic Reg":  LogisticRegression(max_iter=200, random_state=42),
+}
+
+for name, clf in classifiers.items():
+    # Train the model
+    clf.fit(X_train, y_train)
+
+    # Make predictions on the test set
+    y_pred = clf.predict(X_test)
+
+    # Evaluate
+    acc = accuracy_score(y_test, y_pred)
+    print(f"\n{'='*40}")
+    print(f"{name}: Accuracy = {acc:.2%}")
+    print(classification_report(y_test, y_pred,
+          target_names=iris.target_names))</code></pre>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Running the classifier</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">pi@raspberrypi:~ $ </span><span class="command">python3 classify_iris.py</span></div>
+          <div class="output">Dataset: 150 samples, 4 features</div>
+          <div class="output">Classes: ['setosa', 'versicolor', 'virginica']</div>
+          <div class="output">Training: 120 samples | Testing: 30 samples</div>
+          <div class="output">&nbsp;</div>
+          <div class="output">========================================</div>
+          <div><span class="highlight">Decision Tree: Accuracy = 100.00%</span></div>
+          <div class="output">              precision    recall  f1-score   support</div>
+          <div class="output">      setosa       1.00      1.00      1.00        10</div>
+          <div class="output">  versicolor       1.00      1.00      1.00         9</div>
+          <div class="output">   virginica       1.00      1.00      1.00        11</div>
+          <div class="output">&nbsp;</div>
+          <div class="output">========================================</div>
+          <div><span class="highlight">k-NN (k=5): Accuracy = 100.00%</span></div>
+          <div class="output">&nbsp;</div>
+          <div class="output">========================================</div>
+          <div><span class="highlight">Logistic Reg: Accuracy = 100.00%</span></div>
+        </div>
+      </div>
+
+      <p>
+        The Iris dataset is small enough that all three classifiers achieve near-perfect accuracy. For a more realistic IoT scenario, let us consider a sensor-based example. Imagine you have a CSV file containing accelerometer readings from a wearable device, with columns for mean acceleration, standard deviation, peak frequency, and an activity label (0 = sitting, 1 = walking, 2 = running). The scikit-learn workflow is identical &mdash; only the data loading step changes.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; IoT sensor classification</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import numpy as np
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import confusion_matrix, accuracy_score
+
+# Simulated IoT sensor data: [mean_accel, std_accel, peak_freq]
+# Labels: 0=sitting, 1=walking, 2=running
+np.random.seed(42)
+n_samples = 300
+
+# Generate synthetic data for each activity
+sitting  = np.column_stack([
+    np.random.normal(0.1, 0.05, n_samples),   # low mean acceleration
+    np.random.normal(0.02, 0.01, n_samples),   # low variability
+    np.random.normal(0.5, 0.2, n_samples)      # low peak frequency
+])
+walking  = np.column_stack([
+    np.random.normal(0.5, 0.1, n_samples),
+    np.random.normal(0.15, 0.05, n_samples),
+    np.random.normal(2.0, 0.3, n_samples)
+])
+running  = np.column_stack([
+    np.random.normal(1.2, 0.2, n_samples),
+    np.random.normal(0.4, 0.1, n_samples),
+    np.random.normal(3.5, 0.4, n_samples)
+])
+
+X = np.vstack([sitting, walking, running])
+y = np.array([0]*n_samples + [1]*n_samples + [2]*n_samples)
+
+# Train/test split
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+# Train a Random Forest classifier
+clf = RandomForestClassifier(n_estimators=50, max_depth=6, random_state=42)
+clf.fit(X_train, y_train)
+y_pred = clf.predict(X_test)
+
+print(f"Test Accuracy: {accuracy_score(y_test, y_pred):.2%}")
+print(f"\nConfusion Matrix:\n{confusion_matrix(y_test, y_pred)}")
+
+# Cross-validation for robust evaluation
+scores = cross_val_score(clf, X, y, cv=5)
+print(f"\n5-Fold CV Accuracy: {scores.mean():.2%} (+/- {scores.std():.2%})")</code></pre>
+      </div>
+
+      <p>
+        Notice how the code structure is nearly identical to the Iris example. The <strong>Random Forest</strong> used here is an <em>ensemble method</em> that trains multiple decision trees on random subsets of the data and combines their votes. This reduces overfitting and typically outperforms a single decision tree. The cross-validation at the end provides a more reliable accuracy estimate by training and testing on five different splits of the data. These same scripts run on a Raspberry Pi in seconds &mdash; classical ML on small-to-medium datasets is computationally lightweight enough for edge deployment.
+      </p>
+
+      <p>
+        The consistent API design of scikit-learn is one of its greatest strengths for IoT prototyping. Every classifier follows the same interface: create an instance, call <code>fit(X_train, y_train)</code> to train, call <code>predict(X_test)</code> to classify, and call <code>score(X_test, y_test)</code> to evaluate. This means you can experiment with dozens of algorithms &mdash; support vector machines, gradient boosting, naive Bayes, and many more &mdash; by changing just the class name, without restructuring any of your code. Rapid experimentation is crucial in IoT projects where the best algorithm depends on the specific characteristics of your sensor data, and scikit-learn&rsquo;s uniform API makes that experimentation almost effortless.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Saving and Loading Models</div>
+        <p>
+          Once you have trained a model on a powerful machine, you can save it and load it on a Raspberry Pi for inference only. Scikit-learn provides the <code>joblib</code> library for this purpose: <code>joblib.dump(clf, 'model.pkl')</code> saves the trained model, and <code>clf = joblib.load('model.pkl')</code> loads it. This is a common pattern in IoT: train on a laptop or cloud server where you have ample compute, then deploy the lightweight model file to the edge device. The Pi only needs to run <code>predict()</code>, which is very fast.
+        </p>
+      </div>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createBarChartDiagram([
+            { label: 'Decision Tree', value: 95, color: 'var(--accent-cardinal)' },
+            { label: 'k-NN (k=5)', value: 93, color: 'var(--accent-teal)' },
+            { label: 'Logistic Reg.', value: 91, color: 'var(--accent-gold)' },
+            { label: 'Random Forest', value: 97, color: '#7C3AED' },
+            { label: 'Neural Network', value: 96, color: '#2563EB' }
+          ], {
+            title: 'Classifier Accuracy Comparison (%)',
+            yLabel: 'Accuracy (%)',
+            maxValue: 100
+          });
+        </script>
+        <figcaption>Figure 14.6 &mdash; Hypothetical accuracy comparison across classifiers on an IoT sensor dataset. Ensemble methods like Random Forest often outperform single models, though the best choice depends on the specific dataset and constraints.</figcaption>
+      </div>
+
+      <!-- ============================================================
+           Section 11: ML at the Edge vs. in the Cloud
+           ============================================================ -->
+      <h2 id="edge-vs-cloud">ML at the Edge vs. in the Cloud</h2>
+
+      <p class="lead">
+        A critical architectural decision in any ML-powered IoT system is <em>where</em> the model runs. Should the sensor device itself make predictions locally (ML at the edge), or should it send raw data to a powerful cloud server for processing (ML in the cloud)? This is not merely a technical question &mdash; it involves tradeoffs in latency, privacy, bandwidth, reliability, and cost that shape the entire system design.
+      </p>
+
+      <p>
+        <strong>Cloud-based ML</strong> is the traditional approach and remains the right choice for many applications. The cloud offers essentially unlimited compute power, making it feasible to run large neural networks, retrain models on fresh data, and process data from thousands of devices simultaneously. Services like Google Cloud Vision API provide deep learning inference as a service &mdash; you send an image, and the API returns detected objects, faces, text, and more. The model itself is enormous and runs on specialized GPU hardware that no edge device could match. Cloud ML also simplifies model updates: when you retrain a model with new data, you deploy it once in the cloud, and every device immediately benefits.
+      </p>
+
+      <p>
+        However, cloud-based ML has significant drawbacks for many IoT scenarios. <strong>Latency</strong> is the most obvious: sending data to a cloud server and waiting for a response takes time &mdash; typically tens to hundreds of milliseconds, depending on network conditions. For a real-time safety system (like collision avoidance on an autonomous vehicle), that delay is unacceptable. <strong>Bandwidth</strong> is another concern: streaming raw sensor data (especially video or audio) from thousands of devices to the cloud requires substantial network capacity and incurs ongoing costs. <strong>Privacy</strong> is increasingly important: many applications involve sensitive data (medical readings, security camera feeds, voice recordings) that users prefer not to send to a remote server. And <strong>reliability</strong> matters: if the network connection drops, a cloud-dependent system stops working entirely.
+      </p>
+
+      <p>
+        <strong>Edge ML</strong> (also called &ldquo;on-device ML&rdquo; or &ldquo;TinyML&rdquo; for microcontrollers) addresses these concerns by running the model directly on the IoT device or a nearby gateway. Predictions happen in microseconds to milliseconds, with zero network latency. Data never leaves the device, preserving privacy. The system continues to function even without an Internet connection. And bandwidth costs drop dramatically, because only predictions or alerts need to be transmitted rather than raw data. A Raspberry Pi running a scikit-learn model or a TensorFlow Lite neural network can classify sensor data in real time with remarkable efficiency.
+      </p>
+
+      <p>
+        The rise of edge ML has been enabled by hardware advances as well as software innovations. Modern microcontrollers include dedicated hardware accelerators for matrix multiplication, the core operation in neural network inference. ARM&rsquo;s Cortex-M55 processor, for example, includes Helium vector extensions specifically designed to speed up ML workloads. On the software side, model optimization tools can reduce a neural network&rsquo;s memory footprint by 4&times; or more through quantization, making models that were originally too large for edge devices suddenly feasible. The ecosystem of edge ML tools &mdash; TensorFlow Lite, ONNX Runtime, Apache TVM, and others &mdash; continues to mature rapidly, lowering the barrier to deploying intelligence on even the most constrained hardware.
+      </p>
+
+      <p>
+        The tradeoffs of edge ML are equally real. Edge devices have limited memory, so large models may not fit. They have limited compute, so complex models run slowly. Retraining on the device is difficult, so the model is typically static after deployment (unless you implement a federated learning scheme). And the models that fit on edge devices tend to be simpler than their cloud counterparts, potentially sacrificing accuracy for efficiency. The art of edge ML involves finding the sweet spot: a model that is small enough to run on the target hardware, accurate enough for the application, and robust enough to handle the variability of real-world data.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            {
+              title: 'Edge ML',
+              items: [
+                'Low latency (ms)',
+                'Works offline',
+                'Data stays on device',
+                'Low bandwidth cost',
+                'Limited model size',
+                'Harder to update models'
+              ]
+            },
+            {
+              title: 'Cloud ML',
+              items: [
+                'Higher latency (100ms+)',
+                'Requires connectivity',
+                'Data sent to server',
+                'Higher bandwidth cost',
+                'Unlimited model size',
+                'Easy to update models'
+              ]
+            },
+            { title: 'Edge ML vs. Cloud ML' }
+          );
+        </script>
+        <figcaption>Figure 14.7 &mdash; Tradeoffs between running ML models on edge devices versus in the cloud. Many production systems use a hybrid approach, running simple models at the edge and complex ones in the cloud.</figcaption>
+      </div>
+
+      <p>
+        In practice, many production IoT systems use a <strong>hybrid approach</strong>. A simple, fast model runs at the edge to filter and preprocess data, making immediate decisions when possible and sending only interesting or ambiguous cases to the cloud for further analysis by a more powerful model. For example, a security camera might run a lightweight motion detector on the device (edge), and only when motion is detected does it send the video clip to a cloud-based object recognition service for identification. This tiered architecture combines the low latency and privacy of edge ML with the power and flexibility of cloud ML, and it maps naturally onto the edge-fog-cloud architecture we will explore in the next chapter on distributed computing.
+      </p>
+
+      <p>
+        Another emerging approach is <strong>federated learning</strong>, where multiple edge devices collaboratively train a shared model without ever sending their raw data to a central server. Each device trains a local model on its own data, then sends only the model updates (weight gradients) to a central coordinator, which aggregates the updates and distributes the improved model back to all devices. This preserves privacy &mdash; the raw data never leaves the device &mdash; while still benefiting from the collective experience of all devices. Federated learning is being used by smartphone keyboards to improve next-word prediction, and the approach is highly relevant for IoT networks where data sensitivity and bandwidth constraints make centralized training impractical.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">TensorFlow Lite for Microcontrollers</div>
+        <p>
+          Google&rsquo;s TensorFlow Lite Micro framework enables neural network inference on microcontrollers with as little as 16 KB of memory. Models are trained in standard TensorFlow, then converted and quantized (reducing 32-bit floating-point weights to 8-bit integers) for deployment. This opens up ML for devices far more constrained than a Raspberry Pi &mdash; Arduino-class boards, ESP32 modules, and even tiny Arm Cortex-M0 processors. Applications include keyword detection (&ldquo;Hey Google&rdquo;), gesture recognition, and anomaly detection, all running entirely on-device without any network connection.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">A factory deploys vibration sensors on 500 machines. Each sensor generates 10 KB of data per second. The ML model for anomaly detection is a small decision tree that requires 2 KB of memory. Which deployment strategy minimizes bandwidth while maintaining real-time detection?</p>
+        <ul class="quiz-options">
+          <li>Stream all raw data to the cloud for classification</li>
+          <li>Batch data every hour and upload for cloud processing</li>
+          <li data-correct>Run the decision tree on each sensor node and only send alerts</li>
+          <li>Use a cloud-based neural network for higher accuracy</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>Running the decision tree at the edge</strong> is the best choice here. The model is tiny (2 KB), so it fits easily on any IoT device. Running it locally provides real-time detection with zero network latency. And instead of streaming 500 &times; 10 KB/s = 5 MB/s to the cloud, only anomaly alerts (a few bytes each) need to be transmitted, reducing bandwidth by orders of magnitude. Batching (option 2) sacrifices real-time detection. Cloud options (1 and 4) waste bandwidth and add latency for a problem that a simple edge model solves perfectly.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 12: Looking Ahead
+           ============================================================ -->
+      <h2 id="looking-ahead">Looking Ahead</h2>
+
+      <p class="lead">
+        In this chapter, we have journeyed from the fundamental question &ldquo;can a sensor learn?&rdquo; through the landscape of machine learning &mdash; from supervised classification with decision trees and k-NN, through the depth and power of neural networks. We have seen how the confusion matrix reveals truths that accuracy alone conceals, how overfitting tempts us to mistake memorization for learning, and how the choice between edge and cloud deployment shapes every aspect of system design. Along the way, we have written real Python code that you can run on your Raspberry Pi today, building classifiers that transform raw sensor numbers into actionable intelligence.
+      </p>
+
+      <p>
+        In the next chapter, we explore two paradigms that extend beyond classical supervised and unsupervised learning: <strong>reinforcement learning</strong>, where agents discover strategies through trial and error, and <strong>generative AI</strong>, where large language models are reshaping how we interact with computing systems &mdash; including IoT.
+      </p>
+
+      <!-- Chapter Navigation -->
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Formulate an IoT problem as a supervised classification task with features and labels</li>
+          <li>Implement k-NN classification using scikit-learn and choose an appropriate value of k</li>
+          <li>Train and visualize a decision tree for IoT sensor data</li>
+          <li>Read a confusion matrix and calculate precision, recall, and F1-score</li>
+          <li>Explain the train/test split methodology and why overfitting is dangerous for deployment</li>
+          <li>Discuss edge ML constraints: model size, inference latency, and power consumption</li>
+        </ul>
+      </div>
+
+      <nav class="chapter-nav">
+        <a href="ch13-signal-processing.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous Chapter</span>
+          <span class="chapter-nav-title">Signal Processing &amp; Control</span>
+        </a>
+        <a href="ch15-rl-genai.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">Reinforcement Learning &amp; Generative AI</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

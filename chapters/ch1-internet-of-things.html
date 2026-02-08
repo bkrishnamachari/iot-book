@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 1: The Internet of Things</title>
+  <meta name="description" content="Distributed systems, the Internet of Things, IoT applications, system architecture, the Raspberry Pi, and the history of Unix and Linux.">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#distributed-systems">What is a Distributed System?</a></li>
+        <li><a href="#internet-of-things">The Internet of Things</a></li>
+        <li><a href="#iot-applications">IoT Applications</a></li>
+        <li><a href="#components-of-iot">Components of IoT</a></li>
+        <li><a href="#iot-architecture">IoT System Architecture</a></li>
+        <li><a href="#raspberry-pi">The Raspberry Pi</a></li>
+        <li><a href="#unix-and-linux">A Brief History of Unix and Linux</a></li>
+        <li><a href="#course-overview">Course Overview</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 1</span>
+        <h1>The Internet of Things</h1>
+        <p class="chapter-subtitle">From billions of connected devices to the layered architectures that make them work &mdash; your first look at the landscape of distributed IoT systems.</p>
+        <div class="chapter-meta">
+          <span>Based on Lecture 1</span>
+          <span>~20 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <ul>
+          <li>Define what a distributed system is and explain why IoT systems are distributed</li>
+          <li>Identify real-world IoT applications across domains (home, industry, health, transportation)</li>
+          <li>Describe the key components of an IoT system: sensors, networks, computing, and actuators</li>
+          <li>Explain the layered IoT architecture from physical devices to cloud applications</li>
+          <li>Recognize the Raspberry Pi as a prototyping platform for IoT development</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: What is a Distributed System?
+           ============================================================ -->
+      <h2 id="distributed-systems">What is a Distributed System?</h2>
+
+      <p class="lead">
+        You use distributed systems every day, probably without thinking about it. When you search the web, stream a video, or send a message, your request travels across dozens of independent machines &mdash; each doing its part, none of them aware of the full picture &mdash; and the result appears on your screen as though a single, seamless system produced it. That illusion is no accident. It is the defining achievement of distributed systems design.
+      </p>
+
+      <p>
+        Andrew S. Tanenbaum and Maarten Van Steen, in their foundational textbook, define a <span class="key-term" data-note-id="note-distributed-system">distributed system</span> as <em>"a collection of independent computers that appears to its users as a single coherent system."</em> That definition is deceptively simple, but every word earns its place. <strong>Independent</strong> means each computer operates autonomously &mdash; it has its own processor, its own memory, its own clock. <strong>Collection</strong> means there are multiple such computers, potentially thousands or even millions. And the phrase <strong>"appears as a single coherent system"</strong> is where all the engineering magic happens: the system must hide the complexity of coordinating these independent machines behind an interface that feels unified and reliable.
+      </p>
+      <aside class="margin-note" id="note-distributed-system">A collection of independent computers that appears to its users as a single coherent system.</aside>
+
+      <blockquote>
+        "A distributed system is a collection of independent computers that appears to its users as a single coherent system."
+        <cite>&mdash; Andrew S. Tanenbaum &amp; Maarten Van Steen, <em>Distributed Systems: Principles and Paradigms</em></cite>
+      </blockquote>
+
+      <p>
+        What are these independent computers? The range is enormous. They might be <strong>embedded devices</strong> &mdash; tiny microcontrollers tucked inside a thermostat or a soil moisture sensor, running on microwatts of power. They might be <strong>cloud servers</strong>, rack-mounted machines in a data center processing millions of requests per second. They could be <strong>web servers</strong> delivering content to your browser, or the <strong>mobile phone and laptop</strong> in your hands right now. What makes them a distributed system is not what they are individually, but the fact that they work together toward a common task: delivering a web page, monitoring a factory floor, or routing your rideshare to the nearest available driver.
+      </p>
+
+      <p>
+        This course is about a particular and rapidly growing class of distributed systems &mdash; ones where many of those independent computers are not desktops or servers at all, but physical devices embedded in the world around us, sensing the environment, communicating wirelessly, and acting on what they learn. Welcome to the Internet of Things.
+      </p>
+
+      <!-- ============================================================
+           Section 2: The Internet of Things
+           ============================================================ -->
+      <h2 id="internet-of-things">The Internet of Things</h2>
+
+      <p class="lead">
+        For most of its history, the Internet has been an Internet of People. Humans typed queries, clicked links, wrote emails, and uploaded photos. The machines at each end were proxies for human intention. But something fundamental has shifted. Increasingly, the devices on the network are not operated by people at all &mdash; they are sensors measuring temperature and humidity, actuators adjusting valve positions, cameras watching for intruders, and vehicles navigating autonomously. The Internet is becoming an Internet of <em>Things</em>.
+      </p>
+
+      <p>
+        The <span class="key-term" data-note-id="note-iot">Internet of Things (IoT)</span> refers to this vast network of physical objects &mdash; "things" &mdash; embedded with sensors, actuators, processors, and communication hardware that allow them to collect data about the physical world, exchange that data over networks, and take action based on what they learn. The focus shifts from human-to-human or human-to-machine interaction toward <strong>machine-to-machine</strong> interaction and, more broadly, toward interactions between the digital and physical worlds.
+      </p>
+      <aside class="margin-note" id="note-iot">A network of physical devices embedded with sensors, actuators, and connectivity, enabling them to collect and exchange data.</aside>
+
+      <p>
+        What makes IoT particularly challenging &mdash; and intellectually fascinating &mdash; is its <strong>heterogeneity</strong>. An IoT system might involve a battery-powered wireless sensor running a bare-metal firmware, communicating over Zigbee to a gateway, which forwards data over Wi-Fi to a local edge server, which pushes aggregated results over the public Internet to a cloud platform running machine learning models. The compute platforms span from 8-bit microcontrollers with kilobytes of RAM to GPU clusters with terabytes of memory. The networks range from low-power, low-rate wireless links to fiber-optic backbones. Making all of these heterogeneous components work together coherently is the central engineering challenge of IoT.
+      </p>
+
+      <p>
+        And the scale is staggering. According to <a href="https://iot-analytics.com/" target="_blank" rel="noopener">IoT Analytics</a>, the number of connected IoT devices worldwide has been growing rapidly, surpassing billions of active endpoints. The IoT market continues to expand year over year, driven by falling hardware costs, improving wireless connectivity, and growing demand for data-driven automation across every industry imaginable. We are still in the early chapters of this transformation, and the engineers who understand the full stack &mdash; from the physical layer to the cloud &mdash; will be the ones who shape it.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">A Shift in Perspective</div>
+        <p>
+          The traditional Internet was designed around human attention spans, screen resolutions, and typing speeds. IoT flips those assumptions. Devices may generate data continuously, at rates from once per hour to thousands of times per second. They may be deployed in locations no human ever visits. They must operate for years on a single battery. Designing for "things" rather than "people" requires rethinking nearly every layer of the stack.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 3: IoT Applications
+           ============================================================ -->
+      <h2 id="iot-applications">IoT Applications</h2>
+
+      <p class="lead">
+        It is one thing to define the Internet of Things in the abstract; it is another to see it working in the world. IoT applications have already reshaped industries as diverse as agriculture, transportation, healthcare, and urban planning. Let us look at some of the most compelling examples to understand the breadth and depth of what connected devices can accomplish.
+      </p>
+
+      <p>
+        Consider your own home. Devices like the <strong>Ring</strong> video doorbell combine a camera, motion sensor, microphone, speaker, and Wi-Fi radio into a single unit that lets you see and speak with whoever is at your door &mdash; from anywhere on the planet. Smart home ecosystems go further, linking thermostats, lighting, locks, and appliances into coordinated systems that learn your preferences and optimize energy use. Now scale that idea up: <strong>ride-sharing platforms</strong> like Uber depend on a continuous stream of GPS data from millions of driver smartphones, matched in real time with rider requests, to solve a massive distributed optimization problem. Every ride you take is orchestrated by an IoT system, even if it does not feel like one.
+      </p>
+
+      <p>
+        In industry, IoT is transforming operations at every level. <strong>Supply chain monitoring</strong> uses sensors to track the location, temperature, and handling conditions of goods as they move from factory to warehouse to store shelf &mdash; ensuring that pharmaceuticals stay cold, fragile electronics are not dropped, and shipments arrive on time. <strong>Machine condition monitoring</strong> attaches vibration sensors, temperature probes, and acoustic monitors to factory equipment, detecting early signs of failure before a breakdown halts production. <strong>Smart parking</strong> systems, like those deployed across the city of Los Angeles, embed sensors in individual parking spaces and feed occupancy data to mobile apps, guiding drivers to open spots and reducing the fuel wasted circling city blocks. <strong>Urban environmental monitoring</strong> networks measure air quality, noise levels, and microclimate conditions across a city, giving planners the data they need to make informed decisions about public health and infrastructure.
+      </p>
+
+      <p>
+        The applications extend into the natural world and onto our bodies. <strong>Connected and autonomous vehicles</strong> bristle with LiDAR, radar, cameras, and ultrasonic sensors, processing enormous volumes of data in real time to navigate safely. <strong>Precision agriculture</strong> deploys soil moisture sensors, weather stations, and drone-mounted cameras across fields, enabling farmers to irrigate exactly where and when crops need water, reducing waste and improving yields. <strong>Asset tracking</strong> uses GPS and low-power wide-area networks to monitor the location of shipping containers, rental equipment, or livestock across vast areas. <strong>Wildlife monitoring</strong> projects attach lightweight sensors to animals to study migration patterns, habitat use, and population dynamics without disturbing the creatures themselves. And <strong>wearable devices</strong> &mdash; from fitness trackers to medical monitors &mdash; collect physiological data that can be used for health management, athletic training, and even early disease detection. In education, wearables are being explored as tools for understanding how students learn, measuring engagement and cognitive load in real time.
+      </p>
+
+      <!-- ============================================================
+           Section 4: Components of IoT
+           ============================================================ -->
+      <h2 id="components-of-iot">Components of IoT</h2>
+
+      <p class="lead">
+        Every IoT system, no matter how complex, is built from a handful of fundamental component types. Understanding these building blocks &mdash; what they do, how they work, and how they connect &mdash; is essential before we can reason about system architecture. At the highest level, IoT bridges two worlds: the physical world of temperature, motion, and light, and the cyber world of data, algorithms, and networks. The components at the boundary between these worlds are where the most interesting engineering happens.
+      </p>
+
+      <h3>Sensors and Actuators</h3>
+
+      <p>
+        <span class="key-term" data-note-id="note-sensors">Sensors</span> are the eyes and ears of an IoT system. They measure physical quantities &mdash; temperature, humidity, light intensity, acceleration, air quality, sound pressure &mdash; and convert those measurements into electrical signals that a processor can read. <span class="key-term" data-note-id="note-actuators">Actuators</span> work in the opposite direction: they take electrical signals and produce physical action. A motor turns, a valve opens, an LED illuminates, a speaker emits sound. Together, sensors and actuators form the <strong>interface between the cyber world and the physical world</strong>. Without them, a computer is just a box that talks to itself.
+      </p>
+      <aside class="margin-note" id="note-sensors">Devices that measure physical quantities (temperature, light, motion, etc.) and convert them into electrical signals.</aside>
+      <aside class="margin-note" id="note-actuators">Devices that convert electrical signals into physical action (motors, valves, LEDs, speakers, etc.).</aside>
+
+      <p>
+        The variety of sensors available today is extraordinary. An accelerometer detects motion and orientation. A gyroscope measures angular velocity. A barometric pressure sensor can estimate altitude. A photodiode measures light intensity, while a thermistor tracks temperature. On the actuator side, servo motors can rotate to precise angles, stepper motors move in discrete increments, and relays switch high-power circuits on and off under digital control. In this course, you will work directly with several of these components, connecting them to your Raspberry Pi and writing the software that reads from sensors and drives actuators in response to real-world conditions.
+      </p>
+
+      <h3>Embedded Processors</h3>
+
+      <p>
+        The intelligence at the edge of an IoT network lives in <span class="key-term" data-note-id="note-embedded-processors">embedded processors</span> &mdash; small, low-power computing platforms designed to operate autonomously, often in harsh or inaccessible environments. You will encounter several of these throughout this course. The <strong>OpenMote</strong> is a research-grade wireless sensor platform. The <strong>Raspberry Pi</strong> is a single-board computer powerful enough to run a full Linux operating system. The <strong>ESP32</strong> is a popular low-cost microcontroller with built-in Wi-Fi and Bluetooth. What these devices share is a common architecture: a <strong>low-power processor</strong> paired with a <strong>radio transceiver</strong> for wireless communication.
+      </p>
+      <aside class="margin-note" id="note-embedded-processors">Small, low-power computing units designed to perform dedicated functions within larger systems.</aside>
+
+      <p>
+        The architecture of a typical wireless embedded device includes several key components working in concert: a <strong>microprocessor</strong> (or microcontroller) that runs the application logic, a <strong>radio transceiver</strong> that handles wireless communication, one or more <strong>sensors</strong> for measuring the environment, an <strong>energy source</strong> (typically a battery, but sometimes a solar cell or energy harvester), and optionally one or more <strong>actuators</strong> for affecting the physical world. The design challenge is to make all of these work together within tight power, cost, and size constraints.
+      </p>
+
+      <h3>Compute Infrastructure</h3>
+
+      <p>
+        Not all computation happens at the edge. IoT systems typically span a spectrum of compute resources, each with different capabilities and trade-offs. <strong>Mobile devices</strong> and <strong>laptops</strong> serve as user interfaces and local processing hubs. <strong>Edge servers</strong> &mdash; small but capable machines deployed close to where data is generated &mdash; handle time-sensitive processing that cannot wait for a round trip to the cloud. And <strong>cloud servers</strong>, hosted in massive data centers, provide virtually unlimited storage and computing power for large-scale analytics, machine learning, and long-term data management. The <strong>network infrastructure</strong> that connects all of these layers &mdash; local wireless networks, the public Internet, and private backhaul links &mdash; is itself a critical component of every IoT deployment.
+      </p>
+
+      <p>
+        A key design question in any IoT system is <em>where</em> computation should happen. Processing data on the device itself minimizes latency and network traffic but is limited by the device's power and memory. Sending everything to the cloud provides access to massive compute resources but introduces network delays and bandwidth costs. Edge computing sits between these extremes, offering a middle ground where data can be filtered, aggregated, or partially analyzed before the results are forwarded to the cloud. Choosing the right balance among these tiers &mdash; device, edge, and cloud &mdash; is one of the most important architectural decisions an IoT engineer makes.
+      </p>
+
+      <!-- ============================================================
+           Section 5: IoT System Architecture
+           ============================================================ -->
+      <h2 id="iot-architecture">IoT System Architecture</h2>
+
+      <p class="lead">
+        Individual sensors and actuators are interesting, but the real power of IoT emerges when you connect them into a coherent system with well-defined layers, each responsible for a specific set of concerns. Just as the Internet itself is organized into layers (application, transport, network, link, physical), IoT systems have their own layered architecture that helps engineers manage complexity and build systems that scale.
+      </p>
+
+      <p>
+        At the bottom of the stack sit the <strong>physical devices</strong>: embedded sensors, wearable devices, mobile phones, actuators, robots, and cameras. These devices generate raw data and execute commands. Above them is the <strong>edge computing layer</strong>, where local processing, filtering, and aggregation happen close to the data source. The <strong>network and middleware layer</strong> handles communication between devices and the rest of the system, managing protocols, routing, and message delivery. A <strong>secure data store</strong> layer provides persistent, reliable storage for the data flowing through the system. The <strong>cloud computing layer</strong> offers elastic compute and storage resources for large-scale processing. <strong>Data analytics</strong> tools &mdash; from simple dashboards to sophisticated machine learning pipelines &mdash; extract meaning from the data. And at the top, <strong>IoT applications</strong> deliver value to users, whether that means a smartphone app showing your home security feed or an industrial dashboard predicting equipment failures.
+      </p>
+
+      <div class="interactive-diagram">
+        <div class="diagram-title">IoT System Architecture</div>
+        <svg viewBox="0 0 640 520" xmlns="http://www.w3.org/2000/svg" class="iot-arch-diagram" role="img" aria-label="Diagram showing the layered architecture of an IoT system, from physical devices at the bottom through edge computing, networking, data storage, cloud computing, analytics, and applications at the top.">
+          <defs>
+            <linearGradient id="cloudGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#7C3AED"/>
+              <stop offset="100%" stop-color="#9F67FF"/>
+            </linearGradient>
+            <linearGradient id="analyticsGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#2563EB"/>
+              <stop offset="100%" stop-color="#4F8FFF"/>
+            </linearGradient>
+            <linearGradient id="dataGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#0891B2"/>
+              <stop offset="100%" stop-color="#22D3EE"/>
+            </linearGradient>
+            <linearGradient id="networkGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#059669"/>
+              <stop offset="100%" stop-color="#34D399"/>
+            </linearGradient>
+            <linearGradient id="edgeGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#D97706"/>
+              <stop offset="100%" stop-color="#FBBF24"/>
+            </linearGradient>
+            <linearGradient id="deviceGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#DC2626"/>
+              <stop offset="100%" stop-color="#F87171"/>
+            </linearGradient>
+            <filter id="layerShadow" x="-2%" y="-2%" width="104%" height="110%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.1"/>
+            </filter>
+          </defs>
+
+          <!-- Applications Layer -->
+          <g class="arch-node" filter="url(#layerShadow)">
+            <rect x="80" y="10" width="480" height="54" rx="10" fill="url(#cloudGrad)"/>
+            <text x="320" y="33" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="13" font-weight="700">IoT Applications</text>
+            <text x="320" y="50" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="Inter, sans-serif" font-size="10">Smart home, fleet management, precision agriculture, wearables</text>
+          </g>
+
+          <!-- Data Analytics Layer -->
+          <g class="arch-node" filter="url(#layerShadow)">
+            <rect x="80" y="76" width="480" height="54" rx="10" fill="url(#analyticsGrad)"/>
+            <text x="320" y="99" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="13" font-weight="700">Data Analytics</text>
+            <text x="320" y="116" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="Inter, sans-serif" font-size="10">Dashboards, machine learning, anomaly detection, visualization</text>
+          </g>
+
+          <!-- Cloud Computing Layer -->
+          <g class="arch-node" filter="url(#layerShadow)">
+            <rect x="80" y="142" width="480" height="54" rx="10" fill="#6D28D9"/>
+            <text x="320" y="165" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="13" font-weight="700">Cloud Computing</text>
+            <text x="320" y="182" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="Inter, sans-serif" font-size="10">Elastic compute, large-scale storage, model training</text>
+          </g>
+
+          <!-- Secure Data Store Layer -->
+          <g class="arch-node" filter="url(#layerShadow)">
+            <rect x="80" y="208" width="480" height="54" rx="10" fill="url(#dataGrad)"/>
+            <text x="320" y="231" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="13" font-weight="700">Secure Data Store</text>
+            <text x="320" y="248" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="Inter, sans-serif" font-size="10">Databases, time-series storage, encryption at rest</text>
+          </g>
+
+          <!-- Network + Middleware Layer -->
+          <g class="arch-node" filter="url(#layerShadow)">
+            <rect x="80" y="274" width="480" height="54" rx="10" fill="url(#networkGrad)"/>
+            <text x="320" y="297" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="13" font-weight="700">Network + Middleware</text>
+            <text x="320" y="314" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="Inter, sans-serif" font-size="10">Protocols (MQTT, CoAP, HTTP), routing, message brokers</text>
+          </g>
+
+          <!-- Edge Computing Layer -->
+          <g class="arch-node" filter="url(#layerShadow)">
+            <rect x="80" y="340" width="480" height="54" rx="10" fill="url(#edgeGrad)"/>
+            <text x="320" y="363" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="13" font-weight="700">Edge Computing</text>
+            <text x="320" y="380" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="Inter, sans-serif" font-size="10">Local processing, filtering, aggregation, real-time response</text>
+          </g>
+
+          <!-- Physical Devices Layer -->
+          <g class="arch-node" filter="url(#layerShadow)">
+            <rect x="80" y="406" width="480" height="54" rx="10" fill="url(#deviceGrad)"/>
+            <text x="320" y="429" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-size="13" font-weight="700">Physical Devices</text>
+            <text x="320" y="446" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="Inter, sans-serif" font-size="10">Embedded sensors, wearables, actuators, robots, cameras</text>
+          </g>
+
+          <!-- Device icons at bottom -->
+          <!-- Sensor node -->
+          <g transform="translate(110, 475)">
+            <rect x="0" y="0" width="36" height="28" rx="4" fill="#1A1A2E" opacity="0.8"/>
+            <circle cx="18" cy="11" r="5" fill="#F87171" opacity="0.9"/>
+            <line x1="18" y1="16" x2="18" y2="24" stroke="#F87171" stroke-width="1.5" opacity="0.6"/>
+            <text x="18" y="42" text-anchor="middle" fill="#8A8A9A" font-family="Inter, sans-serif" font-size="8">Sensor</text>
+          </g>
+          <!-- Wearable -->
+          <g transform="translate(210, 475)">
+            <rect x="4" y="2" width="28" height="24" rx="12" fill="#1A1A2E" opacity="0.8"/>
+            <rect x="10" y="6" width="16" height="16" rx="3" fill="#FBBF24" opacity="0.7"/>
+            <text x="18" y="42" text-anchor="middle" fill="#8A8A9A" font-family="Inter, sans-serif" font-size="8">Wearable</text>
+          </g>
+          <!-- Mobile -->
+          <g transform="translate(310, 475)">
+            <rect x="6" y="0" width="22" height="32" rx="4" fill="#1A1A2E" opacity="0.8"/>
+            <rect x="9" y="4" width="16" height="20" rx="1" fill="#34D399" opacity="0.5"/>
+            <circle cx="17" cy="28" r="2" fill="#34D399" opacity="0.6"/>
+            <text x="18" y="48" text-anchor="middle" fill="#8A8A9A" font-family="Inter, sans-serif" font-size="8">Mobile</text>
+          </g>
+          <!-- Actuator -->
+          <g transform="translate(410, 475)">
+            <circle cx="18" cy="14" r="13" fill="#1A1A2E" opacity="0.8"/>
+            <path d="M12,14 L18,8 L24,14 L18,20 Z" fill="#9F67FF" opacity="0.7"/>
+            <text x="18" y="42" text-anchor="middle" fill="#8A8A9A" font-family="Inter, sans-serif" font-size="8">Actuator</text>
+          </g>
+          <!-- Camera -->
+          <g transform="translate(500, 475)">
+            <rect x="2" y="4" width="30" height="22" rx="4" fill="#1A1A2E" opacity="0.8"/>
+            <circle cx="17" cy="15" r="7" fill="#4F8FFF" opacity="0.6"/>
+            <circle cx="17" cy="15" r="3" fill="#4F8FFF" opacity="0.9"/>
+            <text x="18" y="42" text-anchor="middle" fill="#8A8A9A" font-family="Inter, sans-serif" font-size="8">Camera</text>
+          </g>
+
+          <!-- Connecting arrows -->
+          <line x1="320" y1="64" x2="320" y2="76" stroke="#E8E5DD" stroke-width="1.5" stroke-dasharray="3,2"/>
+          <line x1="320" y1="130" x2="320" y2="142" stroke="#E8E5DD" stroke-width="1.5" stroke-dasharray="3,2"/>
+          <line x1="320" y1="196" x2="320" y2="208" stroke="#E8E5DD" stroke-width="1.5" stroke-dasharray="3,2"/>
+          <line x1="320" y1="262" x2="320" y2="274" stroke="#E8E5DD" stroke-width="1.5" stroke-dasharray="3,2"/>
+          <line x1="320" y1="328" x2="320" y2="340" stroke="#E8E5DD" stroke-width="1.5" stroke-dasharray="3,2"/>
+          <line x1="320" y1="394" x2="320" y2="406" stroke="#E8E5DD" stroke-width="1.5" stroke-dasharray="3,2"/>
+        </svg>
+        <div class="diagram-hint">Click each layer to explore its role. Data flows upward from physical devices through processing layers to applications.</div>
+      </div>
+
+      <!-- Distributed System Interaction Diagram -->
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'Sensors', color: 'var(--accent-cardinal)' },
+            { label: 'Edge Gateway', color: 'var(--accent-gold)' },
+            { label: 'Cloud Platform', color: 'var(--accent-teal)' },
+            { label: 'Analytics', color: '#7C3AED' },
+            { label: 'Dashboard', color: '#2563EB' }
+          ], { title: 'Distributed IoT Data Flow', direction: 'horizontal' });
+        </script>
+        <figcaption>Figure 1.1 &mdash; Data flows from physical sensors through edge gateways to the cloud for analytics and visualization.</figcaption>
+      </div>
+
+      <p>
+        Each layer in this architecture represents a separation of concerns. A sensor node does not need to know how machine learning models are trained in the cloud; it only needs to reliably read its sensor and transmit data to the next layer. Similarly, a cloud analytics platform does not care whether the data arrived over Zigbee or Wi-Fi &mdash; it just needs well-formatted data delivered to its API. This layered thinking is what allows IoT systems to scale from a handful of devices in a lab prototype to millions of devices in a global deployment.
+      </p>
+
+      <p>
+        Throughout this course, we will work our way through each of these layers. You will write code that runs on embedded devices, build network services that shuttle data between layers, deploy cloud applications that analyze and visualize that data, and ultimately construct end-to-end systems that span the entire stack.
+      </p>
+
+      <!-- Quiz: IoT Architecture -->
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">In a typical IoT system architecture, which layer is responsible for filtering and aggregating data close to where it is generated, before sending results to the cloud?</p>
+        <ul class="quiz-options">
+          <li>Physical Device Layer</li>
+          <li>Network + Middleware Layer</li>
+          <li data-correct>Edge Computing Layer</li>
+          <li>Data Analytics Layer</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The <strong>Edge Computing Layer</strong> handles local processing, filtering, and aggregation close to the data source. This reduces the amount of raw data that must be sent to the cloud, saving bandwidth and enabling real-time responses. The physical device layer generates raw data, and the cloud/analytics layers handle large-scale processing.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 6: The Raspberry Pi
+           ============================================================ -->
+      <h2 id="raspberry-pi">The Raspberry Pi</h2>
+
+      <p class="lead">
+        If there is one device that has done more than any other to democratize embedded computing and IoT education, it is the Raspberry Pi. This credit-card-sized computer, originally designed to get kids excited about programming, has become the Swiss Army knife of IoT development &mdash; powerful enough to run a full Linux operating system, cheap enough to embed in student projects, and versatile enough to serve as the brain of everything from home automation systems to weather stations to industrial prototypes.
+      </p>
+
+      <figure class="figure-portrait">
+        <img src="../images/people/eben-upton.svg" alt="Eben Upton" loading="lazy">
+        <figcaption>Eben Upton, Raspberry Pi founder. CC BY-SA 4.0.</figcaption>
+      </figure>
+
+      <p>
+        The Raspberry Pi story begins in 2006 at the <strong>University of Cambridge</strong>, where Eben Upton and his colleagues noticed a troubling decline in the skill level of computer science applicants. Fewer students were arriving with hands-on programming experience, partly because modern PCs had become too expensive and too precious for the kind of fearless tinkering that produced the hacker generation of the 1980s. The idea was simple: create a computer so cheap (around $35) and so robust that a child could experiment with it without worrying about breaking anything important. Why "Raspberry"? It follows a tradition of naming computers after fruit &mdash; think Apple, Blackberry, Acorn. And why "Pi"? It is a nod to <strong>Python</strong>, the programming language the creators originally envisioned as the primary way people would program the device.
+      </p>
+
+      <p>
+        The first Raspberry Pi shipped in <strong>2012</strong>, and the platform has evolved rapidly since then. Each generation has brought more processing power, better connectivity, and new capabilities, while keeping the price accessible. Here is the journey so far:
+      </p>
+
+      <div class="timeline">
+        <div class="timeline-item">
+          <div class="timeline-year">2006</div>
+          <div class="timeline-text">The Raspberry Pi project begins at the University of Cambridge Computer Laboratory, motivated by declining CS applicant skills.</div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-year">2012</div>
+          <div class="timeline-text"><strong>Raspberry Pi Model B</strong> launches. The first production run sells out within hours. A global community of makers and educators rallies around the platform.</div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-year">2014</div>
+          <div class="timeline-text"><strong>Model B+</strong> refines the design with more GPIO pins, improved power management, and a better form factor. Later that year, the <strong>Model A+</strong> arrives as a smaller, cheaper variant.</div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-year">2015</div>
+          <div class="timeline-text"><strong>Raspberry Pi 2</strong> brings a quad-core ARM Cortex-A7 processor, a significant performance leap. The <strong>Pi Zero</strong>, a stripped-down $5 computer, makes headlines for costing less than a magazine.</div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-year">2016</div>
+          <div class="timeline-text"><strong>Raspberry Pi 3</strong> debuts with built-in Wi-Fi and Bluetooth &mdash; a game-changer for IoT applications that previously required external dongles.</div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-year">2019</div>
+          <div class="timeline-text"><strong>Raspberry Pi 4</strong> arrives with up to 8 GB of RAM, USB 3.0, dual HDMI output, and true Gigabit Ethernet. It is powerful enough to serve as a modest desktop computer.</div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-year">2023</div>
+          <div class="timeline-text"><strong>Raspberry Pi 5</strong> launches with a custom I/O controller chip, significantly faster CPU and GPU, and PCIe support &mdash; opening the door to high-speed peripherals and even NVMe storage.</div>
+        </div>
+      </div>
+
+      <!-- Raspberry Pi Timeline Diagram -->
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTimelineDiagram([
+            { year: '2012', label: 'Model B: 700MHz, 256MB' },
+            { year: '2014', label: 'B+: More GPIO, better power' },
+            { year: '2015', label: 'Pi 2: Quad-core, Pi Zero $5' },
+            { year: '2016', label: 'Pi 3: Wi-Fi + Bluetooth' },
+            { year: '2019', label: 'Pi 4: 8GB, USB 3, GigE' },
+            { year: '2023', label: 'Pi 5: PCIe, custom I/O chip' }
+          ], { title: 'Raspberry Pi Evolution', height: 140 });
+        </script>
+        <figcaption>Figure 1.2 &mdash; Evolution of the Raspberry Pi platform, from the original Model B to the Pi 5.</figcaption>
+      </div>
+
+      <p>
+        In this course, the Raspberry Pi will be your primary development platform. You will learn to set it up, connect sensors and actuators to its GPIO pins, run networked services on it, and use it as a gateway between the physical world and the cloud. Understanding the Raspberry Pi also means understanding Linux &mdash; which brings us to the next section.
+      </p>
+
+      <!-- ============================================================
+           Section 7: A Brief History of Unix and Linux
+           ============================================================ -->
+      <h2 id="unix-and-linux">A Brief History of Unix and Linux</h2>
+
+      <p class="lead">
+        The Raspberry Pi runs Linux. Your cloud server runs Linux. Android phones run Linux. The routers carrying your Internet traffic run Linux. To work in IoT &mdash; or in most areas of modern computing &mdash; you need to understand this operating system and the philosophy behind it. That story begins not with Linux, but with its ancestor: Unix.
+      </p>
+
+      <figure class="figure-portrait">
+        <img src="../images/people/thompson-ritchie.jpg" alt="Ken Thompson and Dennis Ritchie at Bell Labs, 1973" loading="lazy">
+        <figcaption>Ken Thompson (left) &amp; Dennis Ritchie, Bell Labs, 1973. Public domain.</figcaption>
+      </figure>
+
+      <div class="callout callout-history">
+        <div class="callout-title">The Birth of Unix</div>
+        <p>
+          In 1964, Digital Equipment Corporation (DEC) released the <strong>PDP-7</strong>, a minicomputer that cost a fraction of the mainframes of its era. A few years later, in 1967, an ambitious project called <strong>Multics</strong> (Multiplexed Information and Computing Service) was underway at MIT, Bell Labs, and General Electric, aiming to build a time-sharing operating system that could serve many users simultaneously. Multics was technically innovative but painfully complex, and Bell Labs eventually pulled out of the project.
+        </p>
+        <p>
+          Two Bell Labs researchers who had worked on Multics &mdash; <strong>Ken Thompson</strong> and <strong>Dennis Ritchie</strong> &mdash; found themselves with ideas about how an operating system should work but no system to work on. Thompson had written a game called <em>Space Travel</em> and needed an environment to run it. Using a barely-used PDP-7, he wrote a new operating system from scratch. A colleague jokingly named it <strong>Unics</strong> (a play on Multics &mdash; "uni" instead of "multi"), which soon became <strong>Unix</strong>.
+        </p>
+      </div>
+
+      <p>
+        Unix was small, elegant, and built around a radical idea: that an operating system should be composed of small, sharp tools that each do <strong>one thing well</strong>, that these tools should be able to <strong>work together</strong> through standard interfaces, and that they should <strong>handle text streams</strong> as a universal data format. This became known as the <span class="key-term" data-note-id="note-unix-philosophy">Unix Philosophy</span>, and it remains one of the most influential design principles in the history of software engineering.
+      </p>
+      <aside class="margin-note" id="note-unix-philosophy">Write programs that do one thing and do it well. Write programs to work together. Write programs to handle text streams, because that is a universal interface.</aside>
+
+      <p>
+        In <strong>1972</strong>, Dennis Ritchie created the <strong>C programming language</strong>, and Unix was rewritten in C &mdash; a groundbreaking decision that made the operating system portable across different hardware platforms. The <strong>7th Edition of Unix</strong>, released in <strong>1979</strong>, became the common ancestor of virtually all modern Unix-like systems. Its influence is so deep that a set of standards called <span class="key-term" data-note-id="note-posix">POSIX</span> (Portable Operating System Interface) was created to formalize the programming interface that Unix had pioneered, ensuring compatibility across different implementations.
+      </p>
+      <aside class="margin-note" id="note-posix">Portable Operating System Interface &mdash; a family of IEEE standards specifying a standard operating system interface and environment.</aside>
+
+      <figure class="figure-portrait">
+        <img src="../images/people/richard-stallman.svg" alt="Richard Stallman" loading="lazy">
+        <figcaption>Richard Stallman, GNU project founder. CC BY-SA 3.0.</figcaption>
+      </figure>
+
+      <p>
+        In <strong>1984</strong>, <strong>Richard Stallman</strong> launched the <strong>GNU project</strong> (a recursive acronym for "GNU's Not Unix") with an audacious goal: to create a complete, free (as in freedom) operating system compatible with Unix. Over the next several years, the GNU project produced a C compiler (GCC), a text editor (Emacs), a debugger (GDB), and many of the core utilities that make up a Unix-like environment. What the project lacked was a kernel &mdash; the core of the operating system that manages hardware and processes.
+      </p>
+
+      <figure class="figure-portrait">
+        <img src="../images/people/linus-torvalds.jpg" alt="Linus Torvalds" loading="lazy">
+        <figcaption>Linus Torvalds, Linux creator. CC BY 2.0.</figcaption>
+      </figure>
+
+      <p>
+        That missing piece arrived in <strong>1991</strong>, when <strong>Linus Torvalds</strong>, a 21-year-old computer science student at the University of Helsinki, posted a message to a Usenet newsgroup announcing that he was working on a free operating system kernel. That kernel became <strong>Linux</strong>. Combined with the GNU tools, it formed a complete, free, Unix-like operating system that anyone could use, study, modify, and distribute. Today, Linux powers the majority of the world's servers, all of the world's top 500 supercomputers, nearly all smartphones (via Android, which is built on the Linux kernel), and billions of embedded and IoT devices &mdash; including your Raspberry Pi.
+      </p>
+
+      <p>
+        The Unix family tree is broader than most people realize. Apple's <strong>macOS</strong> is built on <strong>Darwin</strong>, an open-source Unix-based operating system that traces its lineage through NeXTSTEP back to BSD Unix. <strong>iOS</strong> shares the same foundation. <strong>Android</strong> uses the Linux kernel. Even Windows now ships with the Windows Subsystem for Linux. Whether you realize it or not, the ideas Thompson and Ritchie prototyped on that PDP-7 in the late 1960s are running on almost every computing device you touch.
+      </p>
+
+      <!-- Unix/Linux Family Tree Diagram -->
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTreeDiagram({
+            label: 'Multics (1964)',
+            color: 'var(--accent-gold)',
+            children: [
+              {
+                label: 'Unix (1969)',
+                color: 'var(--accent-cardinal)',
+                children: [
+                  {
+                    label: 'BSD',
+                    color: '#2563EB',
+                    children: [
+                      { label: 'FreeBSD', color: '#059669' },
+                      { label: 'macOS', color: '#059669' }
+                    ]
+                  },
+                  {
+                    label: 'System V',
+                    color: '#2563EB',
+                    children: [
+                      { label: 'Solaris', color: '#059669' },
+                      { label: 'HP-UX', color: '#059669' }
+                    ]
+                  },
+                  {
+                    label: 'GNU/Linux',
+                    color: 'var(--accent-teal)',
+                    children: [
+                      { label: 'Ubuntu', color: '#7C3AED' },
+                      { label: 'Android', color: '#7C3AED' },
+                      { label: 'Raspbian', color: '#7C3AED' }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }, { title: 'Unix/Linux Family Tree' });
+        </script>
+        <figcaption>Figure 1.3 &mdash; The Unix family tree: from Multics to modern operating systems including macOS, Linux, and Android.</figcaption>
+      </div>
+
+      <!-- Quiz: Unix Philosophy -->
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">Which of the following best describes the Unix Philosophy?</p>
+        <ul class="quiz-options">
+          <li>Build monolithic programs that handle all tasks within a single binary</li>
+          <li data-correct>Write small programs that do one thing well and can be composed together</li>
+          <li>Prioritize graphical user interfaces over command-line tools</li>
+          <li>Design operating systems that only run on specific hardware</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The Unix Philosophy emphasizes writing small, focused programs that do one thing well, connecting them through text streams. This composability is what makes Unix tools so powerful &mdash; simple primitives like <code>ls</code>, <code>grep</code>, and <code>sort</code> can be piped together to perform complex tasks. This same design principle applies to building IoT systems: small, composable services connected through well-defined interfaces.</p>
+        </div>
+      </details>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">The Unix Philosophy in Practice</div>
+        <p>
+          The next time you use a Unix or Linux command line, notice how naturally the philosophy manifests. The <code>ls</code> command lists files &mdash; that is all it does. The <code>grep</code> command searches text &mdash; nothing more. But pipe them together (<code>ls -la | grep ".py"</code>) and you have a filter that finds Python files. Each program is simple; the power comes from composition. This same principle &mdash; small, composable components connected through well-defined interfaces &mdash; applies to IoT system design as well.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 8: Course Overview
+           ============================================================ -->
+      <h2 id="course-overview">Course Overview</h2>
+
+      <p class="lead">
+        This chapter has given you a panoramic view of the Internet of Things &mdash; what it is, where it is going, and the foundational concepts that underpin it. The rest of this course will take you deep into each layer of the IoT stack, building your skills from the ground up until you can design, implement, and reason about complete distributed IoT systems.
+      </p>
+
+      <p>
+        The course is organized into <strong>six units</strong> that span the full breadth of IoT engineering. You will begin with <strong>foundations</strong>: learning to work fluently with Linux, sharpening your Python programming skills, and getting comfortable with the Raspberry Pi as a development platform. From there, you will move into <strong>networking and communication</strong>, studying how the Internet works at every layer, writing socket programs, building web services and APIs, and implementing the publish-subscribe pattern with MQTT. The <strong>wireless communications</strong> unit takes you into the physical layer, exploring how radio signals propagate, how devices share the wireless medium, and how IoT wireless protocols like Zigbee and Bluetooth Low Energy operate. <strong>Embedded systems</strong> introduces sensors, analog-to-digital conversion, actuators, hardware design, and energy management for battery-powered devices. The <strong>intelligence and control</strong> unit covers signal processing, feedback control, and machine learning techniques applied to IoT data. Finally, <strong>security and scale</strong> addresses the challenges of distributed computing at the edge and in the cloud, along with the cryptographic and architectural tools that keep IoT systems safe and private.
+      </p>
+
+      <p>
+        This is a multidisciplinary journey. You will touch networking, hardware, signal processing, machine learning, security, and software engineering &mdash; sometimes within a single lab. That breadth is not an accident; it reflects the reality of IoT, where no single discipline is sufficient. The engineers who will build the next generation of connected systems are the ones who can think across these boundaries, and that is exactly what this course is designed to help you do.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Explain what makes a system "distributed" and why IoT is a distributed systems problem</li>
+          <li>Give examples of IoT applications in smart homes, industry, agriculture, health, and transportation</li>
+          <li>List the four main components of an IoT system and describe each one's role</li>
+          <li>Sketch the layered IoT architecture and explain how data flows through it</li>
+          <li>Describe the Raspberry Pi's hardware and its role as an IoT prototyping platform</li>
+        </ul>
+      </div>
+
+      <!-- Chapter Navigation -->
+      <nav class="chapter-nav">
+        <div></div>
+        <a href="ch2-linux-command-line.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">Your Linux Toolkit</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

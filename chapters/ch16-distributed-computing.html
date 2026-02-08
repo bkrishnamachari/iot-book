@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 16: Distributed Computing - The Internet of Things</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#invisible-infrastructure">The Invisible Infrastructure</a></li>
+        <li><a href="#cloud-computing">Cloud Computing</a></li>
+        <li><a href="#service-models" class="toc-h3">IaaS, PaaS, and SaaS</a></li>
+        <li><a href="#containers-and-docker">Containers &amp; Docker</a></li>
+        <li><a href="#microservices" class="toc-h3">Microservices Architecture</a></li>
+        <li><a href="#orchestration">Container Orchestration with Kubernetes</a></li>
+        <li><a href="#parallel-computing">Parallel Computing</a></li>
+        <li><a href="#amdahls-law" class="toc-h3">Amdahl&rsquo;s Law</a></li>
+        <li><a href="#distributed-scheduling">Distributed Compute Scheduling</a></li>
+        <li><a href="#heft-algorithm" class="toc-h3">The HEFT Algorithm</a></li>
+        <li><a href="#hpc-clusters">High-Performance Computing Clusters</a></li>
+        <li><a href="#looking-ahead">Looking Ahead</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 16</span>
+        <h1>Distributed Computing</h1>
+        <p class="chapter-subtitle">From cloud data centers to edge devices: how computation is distributed, containerized, orchestrated, and scheduled across the infrastructure that powers the Internet of Things.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 22&ndash;23</span>
+          <span>~22 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 6 (web APIs), Chapter 7 (MQTT, pub/sub).</em></p>
+        <ul>
+          <li>Describe the edge-fog-cloud computing continuum and explain the tradeoffs at each tier</li>
+          <li>Explain how MapReduce distributes computation across a cluster</li>
+          <li>Describe containerization with Docker and orchestration with Kubernetes at a conceptual level</li>
+          <li>Design a sensor data ingestion pipeline from edge devices through to cloud analytics</li>
+          <li>Evaluate architectural decisions (edge vs cloud processing) based on latency, cost, and privacy constraints</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: The Invisible Infrastructure
+           ============================================================ -->
+      <h2 id="invisible-infrastructure">The Invisible Infrastructure</h2>
+
+      <p class="lead">
+        Every time a sensor reading leaves a Raspberry Pi and appears on a dashboard halfway around the world, a remarkable amount of invisible machinery springs into action. Data must be received, routed, stored, processed, and presented &mdash; and each of those steps happens on a computer somewhere. But where, exactly? On a server in a massive data center in Virginia? On a small gateway device sitting in the same room as the sensor? On a cluster of machines at the edge of the network, a few miles from the deployment? The answer, increasingly, is <em>all of the above</em>. Understanding where computation happens, why it happens there, and how to make intelligent decisions about distributing work across a heterogeneous landscape of machines is one of the most important challenges in modern IoT engineering.
+      </p>
+
+      <p>
+        In earlier chapters, we focused on getting data from one place to another &mdash; protocols like HTTP, CoAP, and MQTT, sockets and APIs, the layered architecture of the Internet. We treated the server as a black box: data goes in, results come out. In this chapter, we open that black box and examine the computational infrastructure that makes IoT systems work at scale. We will explore cloud computing and the service models that have revolutionized how we deploy software, the container revolution that has made applications truly portable, orchestration systems like Kubernetes that manage fleets of containers automatically, and the fundamental principles of parallel and distributed computing that govern how work can be divided among many machines.
+      </p>
+
+      <p>
+        The story of distributed computing for IoT is, at its heart, a story about tradeoffs. Sending all data to a powerful cloud server gives you access to enormous computational resources, but it introduces latency and consumes bandwidth. Processing data locally on the device itself is fast and private, but constrained devices lack the power for complex analytics. The art lies in deciding what to compute where &mdash; and as we will see, that decision depends on a fascinating interplay between computation time and communication time that can be analyzed with mathematical precision.
+      </p>
+
+      <!-- ============================================================
+           Section 2: Cloud Computing
+           ============================================================ -->
+      <h2 id="cloud-computing">Cloud Computing</h2>
+
+      <p class="lead">
+        The consolidation of computation into massive <span class="key-term" data-note-id="note-cloud-computing">cloud data centers</span> has been one of the most transformative shifts in the history of computing. Rather than purchasing and maintaining your own servers &mdash; worrying about hardware failures, security patches, cooling systems, and power backups &mdash; you can rent computing resources from a provider like Amazon Web Services, Google Cloud, or Microsoft Azure. These providers operate data centers containing hundreds of thousands of servers, offering on-demand access to compute, storage, and networking resources that scale elastically with your needs. You pay only for what you use, and you can spin up a thousand servers in minutes or shut them all down when you are done.
+      </p>
+      <aside class="margin-note" id="note-cloud-computing">On-demand access to shared computing resources &mdash; servers, storage, networking, and software &mdash; delivered over the Internet by providers such as AWS, Google Cloud, and Microsoft Azure.</aside>
+
+      <p>
+        For IoT systems, cloud computing has been a game-changer. A startup building a smart agriculture platform does not need to invest millions in a data center before deploying its first soil moisture sensor. Instead, it can provision a cloud server to receive MQTT messages, a managed database to store readings, and a serverless function to send alerts when moisture drops below a threshold &mdash; all within an afternoon, and for a few dollars a month. As the deployment grows from ten sensors to ten thousand, the cloud infrastructure scales automatically. This democratization of computing power has accelerated IoT innovation enormously, lowering the barrier to entry for anyone with an idea and a sensor.
+      </p>
+
+      <p>
+        But cloud computing is not a monolith. The level of abstraction you choose &mdash; how much of the stack you manage yourself versus how much you delegate to the provider &mdash; has profound implications for flexibility, cost, and control. This is captured in the concept of <strong>cloud service models</strong>, which define the boundary between what you manage and what the vendor manages.
+      </p>
+
+      <h3 id="service-models">IaaS, PaaS, and SaaS</h3>
+
+      <p>
+        Imagine the full software stack as a layer cake with four tiers: at the bottom, <strong>servers and networking</strong> (the physical machines, switches, and cables); above that, <strong>virtualization</strong> (the hypervisors and virtual machines that let multiple customers share the same hardware); then the <strong>runtime and operating system</strong> (the software environment your application needs to run); and finally, the <strong>application and data</strong> (your actual code and the information it processes). In a traditional, self-managed setup, you own and maintain every single layer. You buy servers, install operating systems, configure networking, and deploy your application. If a hard drive fails at 3 AM, it is your problem.
+      </p>
+
+      <p>
+        <span class="key-term" data-note-id="note-iaas">Infrastructure as a Service (IaaS)</span> shifts the bottom two layers to the vendor. You get a virtual machine &mdash; a simulated computer with its own CPU, memory, and disk &mdash; that you can treat as if it were a physical server. The cloud provider handles the underlying hardware, virtualization, and networking. You install and maintain the operating system, runtime, and application. AWS EC2, Google Compute Engine, and Azure Virtual Machines are all IaaS offerings. This gives you maximum flexibility (you can install any software, configure the OS however you like) but still requires significant system administration expertise.
+      </p>
+      <aside class="margin-note" id="note-iaas">Infrastructure as a Service &mdash; the vendor manages physical servers, networking, and virtualization; you manage the operating system, runtime, and application. Examples: AWS EC2, Google Compute Engine.</aside>
+
+      <p>
+        <span class="key-term" data-note-id="note-paas">Platform as a Service (PaaS)</span> goes further, moving the runtime and operating system to the vendor as well. You simply deploy your application code, and the platform handles everything else: provisioning servers, installing dependencies, scaling up under load, patching security vulnerabilities in the OS. Google App Engine, Heroku, and AWS Elastic Beanstalk are popular PaaS offerings. For many IoT backend services &mdash; a Flask API that receives sensor data, a data processing pipeline, a dashboard &mdash; PaaS is an excellent choice because it lets you focus entirely on your application logic without worrying about infrastructure.
+      </p>
+      <aside class="margin-note" id="note-paas">Platform as a Service &mdash; the vendor manages everything except your application and data. You deploy code; the platform handles servers, OS, runtime, and scaling. Examples: Heroku, Google App Engine.</aside>
+
+      <p>
+        At the highest level of abstraction, <span class="key-term" data-note-id="note-saas">Software as a Service (SaaS)</span> means the vendor manages everything, including the application itself. You simply use the software through a web browser or API &mdash; Gmail, Salesforce, Google Docs, and Slack are all SaaS products. In the IoT context, platforms like ThingSpeak, Blynk, or Adafruit IO provide SaaS dashboards where you can visualize sensor data without writing any backend code at all. The tradeoff is clear: you gain convenience and speed of deployment but lose the ability to customize the application to your specific needs.
+      </p>
+      <aside class="margin-note" id="note-saas">Software as a Service &mdash; the vendor manages the entire stack, including the application. You simply use the software. Examples: Gmail, Salesforce, Google Docs.</aside>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createMatrixDiagram(
+            ['Application & Data', 'Runtime & OS', 'Virtualization', 'Servers & Network'],
+            ['Self-Managed', 'IaaS', 'PaaS', 'SaaS'],
+            [
+              ['You manage', 'You manage', 'You manage', 'Vendor'],
+              ['You manage', 'You manage', 'Vendor', 'Vendor'],
+              ['You manage', 'Vendor', 'Vendor', 'Vendor'],
+              ['You manage', 'Vendor', 'Vendor', 'Vendor']
+            ],
+            { title: 'Cloud Service Models: Who Manages What?', cellWidth: 108, labelWidth: 140 }
+          );
+        </script>
+        <figcaption>Figure 16.1 &mdash; Cloud service models. Moving from left to right, more of the stack is managed by the vendor, freeing you to focus on higher-level concerns.</figcaption>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">You want to deploy a Python Flask application to the cloud but do not want to manage the operating system, install patches, or configure web servers. Which service model is the best fit?</p>
+        <ul class="quiz-options">
+          <li>Self-managed &mdash; full control over every layer</li>
+          <li>IaaS &mdash; you get a virtual machine and handle the rest</li>
+          <li data-correct>PaaS &mdash; you deploy your code and the platform handles the OS and runtime</li>
+          <li>SaaS &mdash; you use a pre-built application</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>PaaS (Platform as a Service)</strong> is the right fit. Services like Heroku or Google App Engine let you deploy a Flask app by simply pushing your code. The platform provisions servers, installs Python, manages the web server (e.g., Gunicorn), and handles OS updates &mdash; you only manage your application code and data.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 3: Containers & Docker
+           ============================================================ -->
+      <h2 id="containers-and-docker">Containers &amp; Docker</h2>
+
+      <p class="lead">
+        Cloud computing solved the problem of provisioning hardware, but it introduced a new challenge: <strong>environment consistency</strong>. Every developer has experienced the frustration of code that works perfectly on their laptop but breaks when deployed to a server. Different Python versions, missing libraries, conflicting system configurations &mdash; the "it works on my machine" problem has been the bane of software engineering for decades. <span class="key-term" data-note-id="note-containers">Containers</span> are the solution, and <strong>Docker</strong> is the tool that brought containers to the mainstream.
+      </p>
+      <aside class="margin-note" id="note-containers">Lightweight, portable, self-contained environments that package an application with all its dependencies &mdash; code, runtime, libraries, and system tools &mdash; ensuring identical behavior regardless of where the container runs.</aside>
+
+      <p>
+        A container is a lightweight, portable unit that encapsulates your application code, its dependencies, data, and runtime environment into a single package. When you run a container, it behaves identically whether it is on your laptop, a colleague's workstation, a cloud server in Frankfurt, or a Raspberry Pi in a greenhouse. The philosophy is "build once, run anywhere" &mdash; and unlike previous attempts at portability (Java's "write once, run anywhere" promise, for example), containers actually deliver on this vision because they carry their entire environment with them.
+      </p>
+
+      <p>
+        To understand why containers are revolutionary, it helps to compare them with the technology they largely replaced: <strong>virtual machines (VMs)</strong>. A virtual machine emulates an entire computer, complete with its own operating system. A hypervisor (software like VMware or VirtualBox) sits between the physical hardware and the VMs, allocating CPU, memory, and storage to each one. Each VM runs a full guest operating system &mdash; a complete copy of Linux or Windows &mdash; on top of which your application runs. This provides strong isolation but comes at a cost: VMs are heavy (each one consumes gigabytes of disk and significant memory), slow to start (booting a full OS takes seconds to minutes), and wasteful (most of the resources go to running the guest OS, not your application).
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            {
+              title: 'Virtual Machines',
+              items: [
+                'App A   |   App B   |   App C',
+                'Guest OS | Guest OS | Guest OS',
+                'Hypervisor (VMware, etc.)',
+                'Host Operating System',
+                'Physical Hardware',
+                '---',
+                'Heavy: full OS per VM',
+                'Slow to start (seconds-minutes)',
+                'Strong isolation',
+                'Gigabytes of disk per VM'
+              ]
+            },
+            {
+              title: 'Containers',
+              items: [
+                'App A   |   App B   |   App C',
+                'Bins/Libs | Bins/Libs | Bins/Libs',
+                'Container Engine (Docker)',
+                'Host Operating System',
+                'Physical Hardware',
+                '---',
+                'Light: shared OS kernel',
+                'Fast to start (milliseconds)',
+                'Process-level isolation',
+                'Megabytes of disk per container'
+              ]
+            },
+            { title: 'Virtual Machines vs. Containers', panelWidth: 260 }
+          );
+        </script>
+        <figcaption>Figure 16.2 &mdash; VMs include a full guest OS per instance; containers share the host kernel, making them dramatically lighter and faster.</figcaption>
+      </div>
+
+      <p>
+        Containers take a fundamentally different approach. Instead of emulating an entire computer, a container shares the host machine's operating system kernel. The container engine (Docker being the most popular) uses a Linux kernel feature called <strong>namespaces</strong> to isolate processes, network interfaces, and file systems, giving each container the illusion that it has its own private operating system &mdash; without actually running one. The result is dramatic: containers start in milliseconds rather than minutes, consume megabytes rather than gigabytes, and you can run dozens or hundreds of containers on a single machine that might support only a handful of VMs.
+      </p>
+
+      <p>
+        The Docker workflow revolves around three key concepts. A <strong>Dockerfile</strong> is a text file that describes how to build a container image &mdash; it specifies a base image (like <code>python:3</code> or <code>ubuntu</code>), copies your application code, installs dependencies, and defines the command to run when the container starts. An <strong>image</strong> is the read-only template produced by building a Dockerfile &mdash; think of it as a snapshot of a configured environment. A <strong>container</strong> is a running instance of an image. And <strong>Docker Hub</strong> is a public registry where images can be shared, much like GitHub for code.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram(
+            [
+              { label: 'Dockerfile' },
+              { label: 'Build' },
+              { label: 'Image' },
+              { label: 'Run' },
+              { label: 'Container' },
+              { label: 'Push' },
+              { label: 'Docker Hub' }
+            ],
+            { title: 'The Docker Workflow', boxWidth: 100, arrowLen: 30 }
+          );
+        </script>
+        <figcaption>Figure 16.3 &mdash; The Docker lifecycle: write a Dockerfile, build an image, run containers from it, and share via Docker Hub.</figcaption>
+      </div>
+
+      <p>
+        Here is a minimal Dockerfile for a Python IoT application that reads sensor data and publishes it via MQTT. Notice how concise it is &mdash; just a few lines describe the entire environment your application needs to run:
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Dockerfile</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Use an official Python runtime as the base image
+FROM python:3.11-slim
+
+# Set the working directory inside the container
+WORKDIR /app
+
+# Copy requirements file and install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy the application code
+COPY sensor_publisher.py .
+
+# Run the application when the container starts
+CMD ["python", "sensor_publisher.py"]</code></pre>
+      </div>
+
+      <p>
+        Once you have a Dockerfile, the core Docker commands are straightforward. You build an image, tag it, and push it to a registry so others can use it. On the receiving end, someone pulls the image and runs it &mdash; guaranteed to behave identically to how it ran on your machine.
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Docker Commands</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">docker build -t iot-sensor-app .</span></div>
+          <div class="output">Successfully built 3a7f2c8e9b1d</div>
+          <div class="output">Successfully tagged iot-sensor-app:latest</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">$ </span><span class="command">docker images</span></div>
+          <div class="output">REPOSITORY       TAG       IMAGE ID       SIZE</div>
+          <div class="output">iot-sensor-app   latest    3a7f2c8e9b1d   142MB</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">$ </span><span class="command">docker run -it iot-sensor-app</span></div>
+          <div class="output">Publishing sensor data to broker...</div>
+          <div class="output">Temperature: 23.4C | Humidity: 61%</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">$ </span><span class="command">docker tag iot-sensor-app myuser/iot-sensor-app:latest</span></div>
+          <div><span class="prompt">$ </span><span class="command">docker push myuser/iot-sensor-app:latest</span></div>
+          <div class="output">The push refers to repository [docker.io/myuser/iot-sensor-app]</div>
+          <div class="output">latest: digest: sha256:abc123... size: 1572</div>
+        </div>
+      </div>
+
+      <div class="info-box">
+        <h4>More Docker Commands</h4>
+        <p>Beyond build, run, and push, several other Docker commands are essential for day-to-day container management:</p>
+        <ul>
+          <li><code>docker exec -it containerID /bin/bash</code> &mdash; shell into a running container to inspect its filesystem</li>
+          <li><code>docker container stop containerID</code> &mdash; gracefully stop a running container</li>
+          <li><code>docker rmi -f imageID</code> &mdash; forcibly remove an image from local storage</li>
+          <li><code>docker pull username/image:tag</code> &mdash; download an image from a registry without running it</li>
+          <li><code>docker login</code> &mdash; authenticate to Docker Hub (required before pushing)</li>
+        </ul>
+      </div>
+
+      <p>
+        One important caveat about container portability: Linux-based containers run everywhere &mdash; on Linux natively, and on macOS and Windows through Docker Desktop (which runs a lightweight Linux VM behind the scenes). Windows containers, by contrast, run only on Windows. macOS containers do not exist. For maximum portability, especially in IoT where you might deploy to Raspberry Pis, cloud servers, and development laptops, you should always build Linux-based containers using base images like <code>FROM python:3</code> or <code>FROM ubuntu</code>.
+      </p>
+
+      <p>
+        Under the hood, Docker's isolation capabilities come from a Linux kernel feature called <strong>namespaces</strong>. Namespaces virtualize system resources so that each container sees its own isolated instance of processes, network interfaces, file systems, and user IDs. A process inside a container might think it is running as root with PID 1, but on the host machine it is an unprivileged process with a completely different PID. This kernel-level isolation is what makes containers so lightweight compared to VMs &mdash; there is no separate operating system to run, just clever partitioning of the host kernel's resources. Namespaces provide the security and resource management that make containers practical for production workloads.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Why Docker Matters for IoT</div>
+        <p>
+          Docker solves one of the most painful problems in IoT development: managing dependencies across diverse hardware. Your IoT application might need specific versions of Python, particular system libraries for hardware access, and a dozen pip packages. Without containers, deploying to a new device means manually installing everything &mdash; and praying that nothing conflicts. With Docker, you encapsulate all of those dependencies in a container image. Deploy to a new Raspberry Pi? Just <code>docker pull</code> and <code>docker run</code>. Need to roll back to yesterday's version? Switch to the previous image tag. Containers make IoT deployments reproducible, scalable, and sane.
+        </p>
+      </div>
+
+      <h3 id="microservices">Microservices Architecture</h3>
+
+      <p>
+        Containers are not just a packaging convenience &mdash; they enable a fundamentally different way of building applications. In the traditional <strong>monolithic</strong> approach, an entire application is built and deployed as a single unit. All the functionality &mdash; user authentication, data processing, API endpoints, notification services &mdash; lives in one codebase and runs as one process. This is simple to start with, but as the application grows, it becomes a liability. A bug in the notification module can crash the entire system. Scaling requires duplicating the whole application, even if only one component is under load. Deploying a small change means redeploying everything.
+      </p>
+
+      <p>
+        The <span class="key-term" data-note-id="note-microservices">microservices</span> architecture takes the opposite approach. The application is decomposed into small, independent services, each responsible for a single capability. A sensor data ingestion service, a data processing service, an alerting service, a user management service &mdash; each one is its own container, with its own codebase, its own database, and its own deployment lifecycle. These microservices communicate over the network through well-defined APIs (typically REST or gRPC). You can develop, deploy, scale, and update each service independently. If the alerting service needs more capacity, you scale just that service. If the data processing logic changes, you redeploy just that container. Containers are the natural deployment unit for microservices because they provide the isolation, portability, and lightweight footprint that make this architecture practical.
+      </p>
+      <aside class="margin-note" id="note-microservices">An architectural style where an application is composed of small, independent services that communicate over the network, each handling a specific business capability and deployable independently.</aside>
+
+      <!-- ============================================================
+           Section 4: Container Orchestration with Kubernetes
+           ============================================================ -->
+      <h2 id="orchestration">Container Orchestration with Kubernetes</h2>
+
+      <p class="lead">
+        Running a single container on a single machine is straightforward. But in a production IoT system, you might have dozens of microservices, each needing multiple replicas for reliability, spread across a cluster of machines. When a container crashes, something needs to restart it. When traffic spikes, something needs to spin up more replicas. When you deploy a new version, something needs to replace the old containers with new ones without any downtime. Doing all of this manually would be a full-time job. This is where <span class="key-term" data-note-id="note-kubernetes">Kubernetes</span> comes in.
+      </p>
+      <aside class="margin-note" id="note-kubernetes">An open-source container orchestration platform, originally developed by Google and now maintained by the Cloud Native Computing Foundation (CNCF), that automates deployment, scaling, and management of containerized applications.</aside>
+
+      <p>
+        Kubernetes (often abbreviated as K8s) is an open-source system for automating the deployment, scaling, and management of containerized applications. Originally developed by Google &mdash; drawing on over a decade of experience running production workloads at planet scale &mdash; Kubernetes was open-sourced in 2014 and has since become the de facto standard for container orchestration. It runs on any cloud provider (AWS, Google Cloud, Azure) or on your own servers, and it provides a consistent abstraction layer that makes your infrastructure portable across environments.
+      </p>
+
+      <p>
+        The core concepts of Kubernetes revolve around three abstractions. A <strong>Pod</strong> is the smallest deployable unit &mdash; it consists of one or a few tightly coupled containers that share networking and storage. In most cases, a Pod runs a single container. A <strong>Service</strong> provides a stable network endpoint that exposes Pods to users or other services &mdash; even as the underlying Pods are created, destroyed, and moved across machines, the Service address remains constant. A <strong>Deployment</strong> defines what you want to run (which container image) and how many replicas you want. Kubernetes continuously monitors the actual state of the cluster and takes action to match it to your desired state. If you say you want three replicas and one crashes, Kubernetes automatically starts a new one.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createArchitectureTierDiagram(
+            [
+              { label: 'Kubernetes Control Plane', items: ['API Server', 'Scheduler', 'Controller', 'etcd'], color: 'var(--accent-cardinal)' },
+              { label: 'Worker Node 1', items: ['Pod A', 'Pod B', 'kubelet'], color: 'var(--accent-teal)' },
+              { label: 'Worker Node 2', items: ['Pod C', 'Pod D', 'kubelet'], color: 'var(--accent-teal)' },
+              { label: 'Worker Node 3', items: ['Pod E', 'Pod F', 'kubelet'], color: 'var(--accent-teal)' }
+            ],
+            { title: 'Kubernetes Cluster Architecture', tierHeight: 72, gap: 18 }
+          );
+        </script>
+        <figcaption>Figure 16.4 &mdash; A Kubernetes cluster: the control plane manages the cluster state, while worker nodes run Pods containing your containerized applications.</figcaption>
+      </div>
+
+      <p>
+        The <code>kubectl</code> command-line tool is how you interact with a Kubernetes cluster. It sends requests to the Kubernetes API server to create, view, modify, or delete resources. The following terminal session demonstrates a typical workflow: creating a deployment, exposing it as a service, scaling it, and observing Kubernetes's self-healing behavior when a Pod is deleted.
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Kubernetes with kubectl</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">$ </span><span class="command">kubectl create deployment iot-api --image=myuser/iot-api:latest</span></div>
+          <div class="output">deployment.apps/iot-api created</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">$ </span><span class="command">kubectl get pods</span></div>
+          <div class="output">NAME                       READY   STATUS    RESTARTS   AGE</div>
+          <div class="output">iot-api-7b4d8c6f9a-x2k4m   1/1     Running   0          12s</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">$ </span><span class="command">kubectl scale deployment iot-api --replicas=3</span></div>
+          <div class="output">deployment.apps/iot-api scaled</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">$ </span><span class="command">kubectl get pods</span></div>
+          <div class="output">NAME                       READY   STATUS    RESTARTS   AGE</div>
+          <div class="output">iot-api-7b4d8c6f9a-x2k4m   1/1     Running   0          45s</div>
+          <div class="output">iot-api-7b4d8c6f9a-m8n3p   1/1     Running   0          8s</div>
+          <div class="output">iot-api-7b4d8c6f9a-q7w9r   1/1     Running   0          8s</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">$ </span><span class="command">kubectl delete pod iot-api-7b4d8c6f9a-x2k4m</span></div>
+          <div class="output">pod "iot-api-7b4d8c6f9a-x2k4m" deleted</div>
+          <div>&nbsp;</div>
+          <div><span class="prompt">$ </span><span class="command">kubectl get pods</span></div>
+          <div class="output">NAME                       READY   STATUS    RESTARTS   AGE</div>
+          <div class="output">iot-api-7b4d8c6f9a-m8n3p   1/1     Running   0          32s</div>
+          <div class="output">iot-api-7b4d8c6f9a-q7w9r   1/1     Running   0          32s</div>
+          <div class="output"><span class="highlight">iot-api-7b4d8c6f9a-t5v1z   1/1     Running   0          4s</span></div>
+        </div>
+      </div>
+
+      <p>
+        Notice what happened in that last command. We deleted a Pod, but because the Deployment specifies three replicas, Kubernetes immediately created a replacement. This <strong>self-healing</strong> behavior is one of Kubernetes's most powerful features. In a production IoT system, containers can crash due to memory leaks, hardware failures, or unexpected input. Kubernetes ensures that the system recovers automatically, without human intervention. It also supports <strong>rolling updates</strong> &mdash; when you deploy a new version of your container image, Kubernetes gradually replaces old Pods with new ones, ensuring that the service remains available throughout the transition.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Shell &mdash; Kubernetes Rolling Update</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Update the container image to a new version
+kubectl set image deployment/iot-api iot-api=myuser/iot-api:v2.0
+
+# Watch the rollout progress
+kubectl rollout status deployment/iot-api
+
+# If something goes wrong, roll back instantly
+kubectl rollout undo deployment/iot-api
+
+# View rollout history
+kubectl rollout history deployment/iot-api</code></pre>
+      </div>
+
+      <div class="info-box">
+        <h4>More kubectl Commands</h4>
+        <ul>
+          <li><code>kubectl get nodes</code> &mdash; list all nodes in the cluster</li>
+          <li><code>kubectl expose deployment NAME --port=80 --type=ClusterIP</code> &mdash; create a Service to expose Pods</li>
+          <li><code>kubectl port-forward deployment/NAME 8080:80</code> &mdash; forward a local port to access the service</li>
+          <li><code>kubectl logs POD_NAME</code> &mdash; view a Pod's stdout/stderr logs</li>
+          <li><code>kubectl exec -it POD_NAME -- /bin/sh</code> &mdash; shell into a running Pod</li>
+          <li><code>kubectl describe pod POD_NAME</code> &mdash; detailed information about a Pod's state and events</li>
+          <li><code>kubectl get all</code> &mdash; see every resource (Pods, Services, Deployments) at a glance</li>
+          <li><code>kubectl get deployment NAME -o yaml &gt; deploy.yaml</code> &mdash; export a deployment's configuration as YAML</li>
+          <li><code>kubectl apply -f deploy.yaml</code> &mdash; apply changes from a YAML configuration file</li>
+        </ul>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Docker + Kubernetes in the IoT Stack</div>
+        <p>
+          Docker and Kubernetes serve complementary roles. Docker is about <strong>packaging</strong>: creating portable, self-contained application images. Kubernetes is about <strong>orchestration</strong>: running, scaling, and managing those images across a cluster of machines. Together, they form the foundation of modern cloud-native computing. In the IoT context, you might use Docker to package a sensor data processing pipeline, and Kubernetes to deploy it across multiple edge servers, ensuring that if one server fails, the Pods are automatically rescheduled to healthy nodes.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 5: Parallel Computing
+           ============================================================ -->
+      <h2 id="parallel-computing">Parallel Computing</h2>
+
+      <p class="lead">
+        Before we explore how computation is distributed across multiple machines, it is worth understanding what happens when we harness multiple processors within a single machine. <strong>Parallel computing</strong> is the practice of using multiple processors or cores to work on different parts of a problem simultaneously. If a task takes an hour on one core, could we finish it in thirty minutes on two cores? In ten minutes on six? The answer, as we will see, depends critically on the nature of the problem.
+      </p>
+
+      <p>
+        There are two fundamental models of parallel computing. <strong>SIMD</strong> (Single Instruction, Multiple Data) applies the same operation to many data elements simultaneously. Think of a GPU performing matrix multiplication: a single instruction ("multiply and accumulate") is executed on thousands of data elements in parallel. This is why GPUs, originally designed for the massively parallel task of rendering pixels on a screen, have become the workhorses of deep learning &mdash; training a neural network involves billions of matrix operations that map beautifully onto SIMD hardware. NVIDIA GPUs, programmable through the CUDA framework, can execute thousands of threads simultaneously, each performing the same instruction on different data.
+      </p>
+
+      <p>
+        <strong>MIMD</strong> (Multiple Instruction, Multiple Data) is the more general model, where each processor executes its own instruction stream on its own data. A multi-core CPU running a web server exemplifies MIMD: each core might be handling a different user request, executing completely different code paths. MIMD is also the model that applies to distributed systems, where different machines in a cluster perform different tasks as part of a larger computation. In practice, modern hardware often blends both models &mdash; a GPU uses SIMD within each streaming multiprocessor but MIMD across different streaming multiprocessors when threads diverge.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            {
+              title: 'SIMD',
+              items: [
+                'Single Instruction, Multiple Data',
+                'Same operation on many data elements',
+                'GPUs, vector processors',
+                'Matrix math, image processing',
+                'Deep learning training',
+                'Thousands of simple cores',
+                'Highly efficient for regular tasks'
+              ]
+            },
+            {
+              title: 'MIMD',
+              items: [
+                'Multiple Instruction, Multiple Data',
+                'Different operations on different data',
+                'Multi-core CPUs, clusters',
+                'Web servers, OS processes',
+                'Distributed computing',
+                'Fewer powerful cores',
+                'Flexible for irregular tasks'
+              ]
+            },
+            { title: 'Parallel Computing Models: SIMD vs. MIMD', panelWidth: 250 }
+          );
+        </script>
+        <figcaption>Figure 16.5 &mdash; SIMD applies the same operation across many data elements (ideal for GPUs); MIMD allows different processors to execute different instructions independently.</figcaption>
+      </div>
+
+      <p>
+        The rise of GPUs as general-purpose computing devices is one of the most consequential developments in recent computing history. NVIDIA's CUDA platform allows developers to write programs that execute on the GPU's thousands of cores, achieving orders-of-magnitude speedups for tasks that map well onto the SIMD model. A matrix multiplication that takes minutes on a CPU can complete in seconds on a GPU. This is why the entire deep learning revolution &mdash; from image recognition to large language models &mdash; has been built on GPU computing. For IoT, this means that edge devices equipped with GPU-capable hardware (like the NVIDIA Jetson series) can perform real-time inference on sensor data locally, without sending anything to the cloud. A security camera can run object detection at 30 frames per second on-device, a feat that would have required a data center just a decade ago.
+      </p>
+
+      <p>
+        In practice, most real-world workloads involve both parallelizable and sequential components. A typical IoT data pipeline might read sensor data sequentially (one reading at a time from a serial interface), then transform those readings in parallel (applying a mathematical model to each independently), then write results sequentially (inserting records into a database in order). Understanding which parts of your pipeline are SIMD-friendly, which are MIMD-friendly, and which are inherently sequential is the first step toward effective parallelization. This decomposition is what leads us to one of the most important theoretical results in computer science.
+      </p>
+
+      <h3 id="amdahls-law">Amdahl&rsquo;s Law</h3>
+
+      <p>
+        There is a fundamental limit to how much speedup parallel processing can achieve, and it was articulated by Gene Amdahl in 1967. <strong>Amdahl's Law</strong> states that even with an infinite number of processors, the speedup of a program is limited by the fraction of the program that must be executed sequentially. If a fraction <em>P</em> of your program is parallelizable (can be divided among multiple processors) and the remaining fraction <em>(1 &minus; P)</em> is inherently sequential (must run on a single processor), then the maximum speedup achievable with <em>N</em> processors is:
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Amdahl&rsquo;s Law</span>
+        </div>
+        <pre><code>Speedup(N) = 1 / ((1 - P) + P/N)
+
+Maximum speedup (N &rarr; &infin;) = 1 / (1 - P)
+
+Example: If 75% of a program is parallelizable (P = 0.75):
+  Maximum speedup = 1 / (1 - 0.75) = 1 / 0.25 = 4x
+
+  No matter how many processors you add, you can never
+  achieve more than a 4x speedup for this program.</code></pre>
+      </div>
+
+      <p>
+        The implications are sobering. If 90% of your program is parallelizable, the maximum speedup is 10x &mdash; even with a million processors. If only 50% is parallelizable, you can never do better than 2x. The sequential portion becomes a bottleneck that no amount of hardware can eliminate. Tasks where <em>P</em> = 100% (everything can be parallelized) are called <strong>embarrassingly parallel</strong> &mdash; examples include rendering frames of an animation, running Monte Carlo simulations with independent trials, running <strong>Simulated Annealing</strong> with different random seeds on separate cores, or processing independent sensor readings. For these tasks, speedup scales linearly with the number of processors, which is the ideal case.
+      </p>
+
+      <p>
+        Amdahl's Law has profound implications for IoT system design. When deciding whether to add more processors to speed up a data pipeline, you must first identify how much of the pipeline is inherently sequential. If the bottleneck is a database write that must happen in order, adding more processing cores will not help. If the bottleneck is independent transformations on individual sensor readings, parallelism can offer dramatic speedup. Understanding the structure of your computation is a prerequisite for effective parallelization.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createBarChartDiagram(
+            [
+              { label: 'P=50%, N=2', value: 1.33 },
+              { label: 'P=50%, N=8', value: 1.78 },
+              { label: 'P=50%, N=inf', value: 2.0 },
+              { label: 'P=90%, N=2', value: 1.82 },
+              { label: 'P=90%, N=8', value: 4.71 },
+              { label: 'P=90%, N=inf', value: 10.0 },
+              { label: 'P=99%, N=8', value: 7.48 },
+              { label: 'P=99%, N=inf', value: 100.0 }
+            ],
+            { title: 'Speedup by Parallelizable Fraction (P) and Processors (N)', yLabel: 'Speedup', maxValue: 100, width: 600 }
+          );
+        </script>
+        <figcaption>Figure 16.6 &mdash; Amdahl&rsquo;s Law in action. Even with unlimited processors, the maximum speedup is bounded by 1/(1&minus;P). Notice how P=99% enables dramatic gains, while P=50% hits a wall at 2x.</figcaption>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">An IoT data processing pipeline spends 80% of its time on parallelizable image analysis and 20% on sequential database writes. According to Amdahl's Law, what is the maximum theoretical speedup?</p>
+        <ul class="quiz-options">
+          <li>80x &mdash; based on the parallelizable fraction</li>
+          <li>10x &mdash; based on the number of processors</li>
+          <li data-correct>5x &mdash; calculated as 1/(1&minus;0.8) = 1/0.2 = 5</li>
+          <li>Unlimited &mdash; just add more processors</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The maximum speedup is <strong>1/(1&minus;P) = 1/0.2 = 5x</strong>. Even with thousands of processors, the 20% sequential portion (database writes) limits the overall speedup to 5x. To achieve greater speedup, you would need to reduce the sequential fraction &mdash; perhaps by batching database writes or using a concurrent write strategy.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 6: Distributed Compute Scheduling
+           ============================================================ -->
+      <h2 id="distributed-scheduling">Distributed Compute Scheduling</h2>
+
+      <p class="lead">
+        While parallel computing focuses on dividing work across processors within a single machine, <strong>distributed computing</strong> spreads computation across multiple machines connected by a network. The distinction is important: in parallel computing, processors typically share memory and communicate through fast, reliable channels. In distributed computing, machines communicate by sending messages over a network &mdash; which is slower, less reliable, and introduces the fundamental tension between computation time and communication time that defines the field.
+      </p>
+
+      <p>
+        In distributed computing, an application is modeled as a <strong>task graph</strong> &mdash; a directed acyclic graph (DAG) where each node represents a computational task and each edge represents a data dependency between tasks. A task can only begin executing once it has received all the data it depends on from its predecessor tasks. Each task is labeled with its computational requirement (how many instructions it takes to complete), and each edge is labeled with its communication requirement (how much data must be transferred). The challenge is to map this task graph onto a <strong>compute network</strong> &mdash; a set of machines with varying computational speeds, connected by network links with varying throughputs &mdash; in a way that minimizes the total time from start to finish, known as the <strong>makespan</strong>.
+      </p>
+
+      <p>
+        To make this concrete, let us work through an example that illuminates the key tradeoff in IoT distributed computing. Suppose an IoT device captures a 10 MB image and needs to run 10 million instructions of image analysis on it, producing a 100 KB result. The IoT device has a processor running at 1 MIPS (million instructions per second). A cloud server is available at 1000 MIPS (effectively 1000 times faster). The network link between them operates at 1 Mbps. Where should the computation happen?
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Distributed Computing Tradeoff: Worked Example</span>
+        </div>
+        <pre><code>Given:
+  Input data:     10 MB
+  Computation:    10 million instructions
+  Output data:    100 KB
+  IoT device:     1 MIPS
+  Cloud server:   1000 MIPS
+  Network link:   1 Mbps
+
+Option A: Process at the IoT Device
+  Compute time = 10M instructions / 1 MIPS = 10 seconds
+  Communication  = 100 KB output / 1 Mbps = 0.8 seconds
+  Total = 10.8 seconds
+
+Option B: Process at the Cloud Server
+  Communication  = 10 MB input / 1 Mbps = 80 seconds
+  Compute time = 10M instructions / 1000 MIPS = 0.01 seconds
+  Total = 80.01 seconds
+
+Result: Processing locally is 7x faster!
+        The communication bottleneck dominates.</code></pre>
+      </div>
+
+      <p>
+        This result is surprising at first &mdash; the cloud server is a thousand times faster, yet processing locally is seven times better. The reason is that the <strong>communication cost</strong> of sending the large input to the cloud overwhelms the computational advantage. The cloud's speed advantage is rendered irrelevant by the narrow network pipe. This example captures a fundamental insight in IoT system design: <em>the best place to compute depends not just on processing power but on the ratio of data size to bandwidth</em>. When the input is large and the network is slow, local processing wins. When the input is small and the computation is heavy, cloud processing wins. And when neither extreme applies, you need more sophisticated scheduling algorithms to find the optimal placement.
+      </p>
+
+      <p>
+        This is not a contrived scenario. In real IoT deployments, you face this tradeoff constantly. A security camera generating high-resolution video (large data, bandwidth-constrained) benefits from edge processing &mdash; running object detection locally and only sending metadata to the cloud. A soil moisture sensor reporting a single numeric reading every hour (tiny data, light computation) might as well send everything to the cloud. The art of IoT architecture is recognizing where each workload falls on this spectrum and placing computation accordingly.
+      </p>
+
+      <p>
+        The scheduling problem becomes even more interesting when applications have multiple interdependent tasks that can be distributed across multiple heterogeneous processors. Consider a pipeline that ingests raw sensor data, performs feature extraction, runs anomaly detection, and generates alerts. Each stage has different computational requirements, and the data flowing between stages varies in size. Some stages might run best on a GPU (the anomaly detection model), others on a fast CPU (the feature extraction), and still others on the IoT device itself (initial data filtering to reduce what needs to be transmitted). Formalizing this as a task graph and compute network opens the door to principled scheduling algorithms.
+      </p>
+
+      <h3 id="heft-algorithm">The HEFT Algorithm</h3>
+
+      <p>
+        For complex applications with many interdependent tasks and heterogeneous computing resources, finding the optimal task placement is an NP-hard problem &mdash; there is no known algorithm that can solve it efficiently in all cases. However, heuristic algorithms can find good (if not always optimal) solutions in reasonable time. The most widely used heuristic for this problem is the <strong>Heterogeneous Earliest Finish Time (HEFT)</strong> algorithm, developed by Topcuoglu, Hariri, and Wu in 2002.
+      </p>
+
+      <p>
+        HEFT works in two phases. In the <strong>task prioritization</strong> phase, it computes an "upward rank" for each task in the DAG. The upward rank of a task is its average computation cost plus the maximum over all of its successor tasks of (the communication cost to the successor plus the successor's upward rank). Starting from the exit tasks (those with no successors) and working backward, this calculation gives each task a priority that reflects both its own cost and the cost of the work that depends on it. Tasks are then sorted in decreasing order of upward rank, so that the most critical tasks are scheduled first.
+      </p>
+
+      <p>
+        In the <strong>processor selection</strong> phase, each task (in priority order) is tentatively assigned to every available processor, and the processor that gives the earliest finish time is selected. The earliest finish time takes into account when the processor is next available, how long the task will take on that processor (which varies because processors have different speeds), and how long it will take for the task to receive its input data from predecessor tasks that may be running on other processors. This greedy approach produces schedules that are typically within 10&ndash;20% of optimal, which is remarkably good for an NP-hard problem.
+      </p>
+
+      <p>
+        To illustrate the HEFT algorithm concretely, imagine a simple three-task pipeline: Task A (data ingestion, 5 million instructions) feeds into Task B (feature extraction, 20 million instructions, needs 2 MB from A) and Task C (aggregation, 10 million instructions, needs 500 KB from A). Tasks B and C are independent and can run in parallel, but a final Task D (reporting, 5 million instructions) needs results from both B (1 MB) and C (200 KB). HEFT would calculate the upward rank of each task, schedule the highest-priority task first (likely B, due to its heavy computation and downstream dependencies), assign each task to the processor that minimizes its earliest finish time, and produce a schedule that exploits parallelism while respecting data dependencies. The beauty of HEFT is that it handles heterogeneous processors naturally &mdash; a fast cloud GPU might get the computationally intensive Task B while a local edge device handles the lighter Task C.
+      </p>
+
+      <p>
+        Research at USC's Autonomous Networks Research Group has produced <strong>Jupiter</strong>, a Python-based distributed computing orchestrator built on top of Docker and Kubernetes. Jupiter implements HEFT and other scheduling algorithms, and has been demonstrated on compute networks with up to 500 nodes, handling application DAGs with over 800 tasks. It has been tested on diverse testbeds including Digital Ocean cloud instances across nine cities, a local Raspberry Pi cluster, USC's ISI DCOMP testbed, and Raytheon BBN infrastructure. Jupiter's profiling components (DRUPE for resource and network profiling) continuously monitor the compute network, feeding real-time performance data to the scheduler so it can adapt to changing conditions. Its dispatch and runtime execution component, <strong>CIRCE</strong>, handles the actual deployment and execution of tasks across the compute network once the scheduler has determined the optimal placement.
+      </p>
+
+      <div class="callout callout-history">
+        <div class="callout-title">From Theory to Practice: The SAGA Scheduler</div>
+        <p>
+          If you want to experiment with HEFT scheduling yourself, the SAGA (Scheduling Algorithms for Graph Applications) library, developed at USC, provides an open-source Python implementation. You can define a task graph and a compute network, then run HEFT to see how tasks are mapped to processors and what makespan is achieved. A Google Colab notebook is available for hands-on experimentation, making it easy to try different task graphs and compare scheduling strategies without installing anything locally.
+        </p>
+      </div>
+
+      <div class="info-box">
+        <h4>Hands-On Activities</h4>
+        <ul>
+          <li><a href="https://labs.play-with-docker.com/" target="_blank">Docker Playground</a> &mdash; a free, browser-based Docker environment for experimenting with containers</li>
+          <li><a href="https://killercoda.com/playgrounds/scenario/kubernetes" target="_blank">KillerCoda Kubernetes Playground</a> &mdash; interactive Kubernetes tutorial in the browser</li>
+          <li><a href="https://colab.research.google.com/drive/1l_nAkhFgj3M6Gr17mlAF8Qh0P226WrYk" target="_blank">SAGA Scheduler Colab</a> &mdash; try HEFT scheduling on custom task graphs</li>
+          <li><a href="https://github.com/ANRGUSC/Jupiter" target="_blank">Jupiter on GitHub</a> &mdash; USC's open-source distributed computing orchestrator</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 7: High-Performance Computing Clusters
+           ============================================================ -->
+      <h2 id="hpc-clusters">High-Performance Computing Clusters</h2>
+
+      <p class="lead">
+        At the extreme end of the computing spectrum sit <strong>High-Performance Computing Clusters (HPCCs)</strong> &mdash; tightly connected networks of powerful machines designed for the most demanding computational workloads on the planet. While cloud computing emphasizes flexibility and on-demand provisioning, HPC clusters are purpose-built for raw performance: climate modeling that simulates the entire Earth's atmosphere, drug discovery that screens millions of molecular compounds, physics simulations that model the collision of galaxies, and the training of the largest AI models that push the boundaries of machine intelligence.
+      </p>
+
+      <p>
+        Unlike cloud computing, which typically provides virtual machines or containers, HPC clusters often offer <strong>bare-metal access</strong> to the hardware. Researchers submit jobs to a scheduler &mdash; the most popular being <strong>SLURM</strong> (Simple Linux Utility for Resource Management) &mdash; which allocates compute nodes to jobs based on their resource requirements and priority. Communication between nodes uses <strong>MPI</strong> (Message Passing Interface), a standardized protocol for inter-node communication that is far more efficient than the HTTP and MQTT protocols we use in IoT, because it is designed for the high-bandwidth, low-latency networks that connect nodes within a cluster.
+      </p>
+
+      <p>
+        The world's fastest supercomputer as of 2025 is <strong>El Capitan</strong>, located in the United States. Built with over 10,000 compute nodes using next-generation AMD EPYC CPUs and AMD Instinct MI300-series accelerators, El Capitan achieves well over 2 exaFLOP/s of peak performance &mdash; that is two quintillion (2 &times; 10<sup>18</sup>) floating-point operations per second. To put that in perspective, if every person on Earth could perform one calculation per second, it would take all of humanity working together over 250 million seconds (nearly eight years) to match what El Capitan does in a single second. El Capitan is designed for advanced AI, national security applications, and large-scale scientific simulation.
+      </p>
+
+      <p>
+        Closer to home, USC operates the <strong>Discovery</strong> cluster through the Center for Advanced Research Computing (CARC). Discovery provides over 20,000 cores across 500 compute nodes, available to researchers across the university. CARC also operates <strong>Artemis</strong>, a private on-premises cloud computing platform that offers virtual machines for workloads that do not require the full performance of the HPC cluster. For IoT researchers working on computationally intensive tasks like training deep learning models on large sensor datasets or running complex simulations of sensor networks, university HPC resources provide capabilities that would cost thousands of dollars per month on commercial cloud providers.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createArchitectureTierDiagram(
+            [
+              { label: 'Job Scheduler (SLURM)', items: ['Job Queue', 'Resource Mgr', 'Accounting'], color: 'var(--accent-cardinal)' },
+              { label: 'High-Speed Interconnect', items: ['InfiniBand', 'MPI Communication', 'Low Latency'], color: 'var(--accent-gold)' },
+              { label: 'Compute Nodes', items: ['CPU Nodes', 'GPU Nodes', 'Memory Nodes', 'Storage'], color: 'var(--accent-teal)' },
+              { label: 'Users & Applications', items: ['Research Jobs', 'AI Training', 'Simulations'], color: '#7C3AED' }
+            ],
+            { title: 'HPC Cluster Architecture', tierHeight: 68, gap: 16 }
+          );
+        </script>
+        <figcaption>Figure 16.7 &mdash; HPC cluster architecture. Users submit jobs to a scheduler, which allocates compute nodes connected by high-speed interconnects.</figcaption>
+      </div>
+
+      <p>
+        The rankings of the world's fastest supercomputers are maintained by the <strong>Top500</strong> project, which benchmarks systems and publishes an updated list twice a year and provides a fascinating window into the evolution of computing capability. In 2008, the fastest supercomputer achieved about 1 petaFLOP/s. By 2025, El Capitan surpassed 2 exaFLOP/s &mdash; a thousand-fold increase in less than two decades. This exponential growth in computing power has direct implications for IoT: the AI models that were cutting-edge research five years ago now run comfortably on edge devices, and the models being trained on today's supercomputers will power tomorrow's IoT applications.
+      </p>
+
+      <p>
+        You might wonder what HPC has to do with IoT. The connection is becoming increasingly important. As IoT deployments generate more data and the AI models used to analyze that data grow larger, the line between IoT computing and HPC is blurring. Training a deep learning model to detect anomalies in industrial vibration sensor data might require an HPC cluster. Running large-scale simulations to optimize the placement of sensors in a smart city requires the kind of computational power that only clusters can provide. Understanding the HPC landscape &mdash; its tools (MPI, SLURM), its architecture (tightly coupled nodes with high-speed interconnects), and its availability (university clusters like Discovery, national facilities like those on the Top500 list) &mdash; equips you to tackle the most computationally demanding problems in IoT.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Shell &mdash; SLURM Job Submission</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Submit a job to the SLURM scheduler
+sbatch my_training_job.sh
+
+# Check the status of your jobs
+squeue -u $USER
+
+# Example SLURM batch script (my_training_job.sh):
+#!/bin/bash
+#SBATCH --job-name=iot-model-training
+#SBATCH --nodes=4
+#SBATCH --ntasks-per-node=8
+#SBATCH --gres=gpu:2
+#SBATCH --time=04:00:00
+#SBATCH --partition=gpu
+
+module load python/3.11 cuda/12.0
+srun python train_sensor_model.py --epochs 100</code></pre>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">An IoT application processes 500 KB of sensor data using 100 million instructions, producing a 10 KB result. The IoT device runs at 10 MIPS and the cloud server at 10,000 MIPS, connected by a 10 Mbps link. Where should the computation happen for the fastest total time?</p>
+        <ul class="quiz-options">
+          <li data-correct>Cloud server &mdash; total time is approximately 0.41 seconds (0.4s upload + 0.01s compute + 0.008s download)</li>
+          <li>IoT device &mdash; total time is approximately 10.008 seconds (10s compute + 0.008s send result)</li>
+          <li>Either &mdash; the times are approximately equal</li>
+          <li>Cannot be determined without more information</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>Cloud server.</strong> Uploading 500 KB over 10 Mbps takes about 0.4 seconds. Cloud computation takes 100M / 10,000 MIPS = 0.01 seconds. Sending 10 KB result back takes ~0.008 seconds. Total: ~0.42 seconds. Local computation takes 100M / 10 MIPS = 10 seconds plus 0.008s to send the result = ~10.01 seconds. Because the input data is relatively small (500 KB) and the computation is heavy (100M instructions on a slow device), the cloud wins decisively here.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 8: Looking Ahead
+           ============================================================ -->
+      <h2 id="looking-ahead">Looking Ahead</h2>
+
+      <p class="lead">
+        In this chapter, we have journeyed through the computational infrastructure that makes IoT systems work at scale. We started with the cloud and its service models &mdash; the spectrum from managing everything yourself to letting a vendor handle the entire stack. We explored Docker containers and how they have solved the age-old problem of environment consistency, making applications truly portable across laptops, servers, and embedded devices. We saw how Kubernetes orchestrates fleets of containers, providing self-healing, scaling, and rolling updates. And we examined the fundamental principles of parallel and distributed computing &mdash; from Amdahl's Law that sets hard limits on parallelization to the HEFT algorithm that intelligently schedules tasks across heterogeneous machines.
+      </p>
+
+      <p>
+        The central theme throughout has been the question of <em>where</em> computation should happen. The answer is never simple. It depends on data sizes, network bandwidth, computational requirements, latency constraints, privacy considerations, and cost. The worked example of local versus cloud processing showed us that a server a thousand times faster can still be the wrong choice when communication costs dominate. This insight extends to the broader landscape of edge computing, fog computing, and the multi-tier architectures that modern IoT systems employ to balance these tradeoffs.
+      </p>
+
+      <p>
+        The tools and concepts we have covered &mdash; Docker, Kubernetes, HEFT, Amdahl's Law, HPC clusters &mdash; are not just theoretical knowledge. They are the practical foundations that working IoT engineers use every day. When you package your next IoT application in a Docker container, you are applying the same technology that powers the world's largest web services. When you decide whether to process data on-device or in the cloud, you are implicitly solving a distributed scheduling problem. When you add more workers to a data pipeline and observe diminishing returns, you are experiencing Amdahl's Law firsthand. The mathematical framework and the engineering toolkit reinforce each other.
+      </p>
+
+      <p>
+        But there is another dimension to IoT infrastructure that we have only touched on implicitly: <strong>security and privacy</strong>. Every time sensor data crosses a network boundary &mdash; from device to edge, from edge to cloud &mdash; it is exposed to potential interception, tampering, or unauthorized access. Every container running in a Kubernetes cluster needs to be protected from compromise. Every API endpoint needs authentication and authorization. In the next chapter, we turn to these critical concerns, exploring the cryptographic foundations, security protocols, and privacy frameworks that protect IoT systems and the people whose data they collect. If distributed computing is the skeleton of IoT infrastructure, security is the immune system that keeps it healthy.
+      </p>
+
+      <!-- Chapter Navigation -->
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Explain the edge-fog-cloud continuum and when to process data at each tier</li>
+          <li>Describe the MapReduce programming model and why it enables parallel processing at scale</li>
+          <li>Explain what a Docker container is and how Kubernetes orchestrates containers across a cluster</li>
+          <li>Design a basic IoT data pipeline: ingestion, storage, processing, and alerting</li>
+          <li>Make and justify an architectural decision (edge vs fog vs cloud) for a given IoT scenario</li>
+        </ul>
+      </div>
+
+      <nav class="chapter-nav">
+        <a href="ch15-rl-genai.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous Chapter</span>
+          <span class="chapter-nav-title">Reinforcement Learning &amp; Generative AI</span>
+        </a>
+        <a href="ch17-security-privacy.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">Security &amp; Privacy</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

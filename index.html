@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Internet of Things — An Interactive Web Book</title>
+  <meta name="description" content="An interactive web book on distributed systems for the Internet of Things.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Site Header -->
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="#part-1">Foundations</a>
+        <a href="#part-2">Networks</a>
+        <a href="#part-3">Wireless</a>
+        <a href="#part-4">Hardware</a>
+        <a href="#part-5">Intelligence</a>
+        <a href="#part-6">Security</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-badge">Interactive Web Book</div>
+    <h1>The <em>Internet of Things</em></h1>
+    <p class="hero-subtitle">
+      A hands-on journey through the technologies that connect our physical and digital worlds &mdash;
+      from embedded sensors to cloud computing, from wireless protocols to machine learning.
+    </p>
+    <div class="hero-meta">
+      <span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Prof. Bhaskar Krishnamachari
+      </span>
+      <span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        17 Chapters &middot; 6 Units
+      </span>
+    </div>
+  </section>
+
+  <!-- Course Overview -->
+  <section style="max-width: 720px; margin: 0 auto; padding: 0 1.5rem 3rem; text-align: center;">
+    <p style="font-size: 1.1rem; line-height: 1.8; color: var(--text-secondary);">
+      This book spans the full stack of the Internet of Things:
+      from the physical signals on a wire to the machine learning algorithms running in the cloud. Each chapter
+      builds on the last, giving you both the conceptual understanding and the practical skills to design, build,
+      and reason about distributed IoT systems.
+    </p>
+  </section>
+
+  <!-- Parts & Chapters -->
+  <main class="parts-container">
+
+    <!-- Part I: Foundations -->
+    <section class="part-section" id="part-1">
+      <div class="part-header">
+        <span class="part-number">Part I</span>
+        <h2 class="part-title">Foundations</h2>
+      </div>
+      <p class="part-description">
+        Before diving into protocols and architectures, we need a solid base. These chapters introduce
+        the landscape of IoT, get you comfortable on the command line, and sharpen your Python skills.
+      </p>
+      <div class="chapters-grid">
+
+        <a href="chapters/ch1-internet-of-things.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 1</span>
+          <h3>The Internet of Things</h3>
+          <p>What is IoT? A tour of real-world applications, the devices and networks that power them, and the layered architecture that ties it all together.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">IoT</span>
+            <span class="chapter-tag">Architecture</span>
+            <span class="chapter-tag">Raspberry Pi</span>
+            <span class="chapter-tag">Sensors</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch2-linux-command-line.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 2</span>
+          <h3>Your Linux Toolkit</h3>
+          <p>The operating system that runs most of the Internet. Learn to navigate the command line, manage files and processes, and use Git for version control.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">Linux</span>
+            <span class="chapter-tag">Bash</span>
+            <span class="chapter-tag">Vim</span>
+            <span class="chapter-tag">Git</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch3-python-essentials.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 3</span>
+          <h3>Programming with Python</h3>
+          <p>Python is the lingua franca of IoT development. From data structures to NumPy, from type hints to functional programming &mdash; everything you need to write real systems.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">Python</span>
+            <span class="chapter-tag">NumPy</span>
+            <span class="chapter-tag">OOP</span>
+            <span class="chapter-tag">Type Hints</span>
+          </div>
+        </a>
+
+      </div>
+    </section>
+
+    <!-- Part II: Networks & Communication -->
+    <section class="part-section" id="part-2">
+      <div class="part-header">
+        <span class="part-number">Part II</span>
+        <h2 class="part-title">Networks &amp; Communication</h2>
+      </div>
+      <p class="part-description">
+        IoT is fundamentally about connected devices. These chapters take you through the layered Internet model,
+        socket programming, web services, and the publish-subscribe pattern that powers real-time IoT communication.
+      </p>
+      <div class="chapters-grid">
+
+        <a href="chapters/ch4-how-the-internet-works.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 4</span>
+          <h3>How the Internet Works</h3>
+          <p>The five-layer TCP/IP model, packet encapsulation, routing between autonomous systems, and the elegant "narrow waist" of the Internet.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">TCP/IP</span>
+            <span class="chapter-tag">Routing</span>
+            <span class="chapter-tag">Protocols</span>
+            <span class="chapter-tag">Packets</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch5-communicating-over-networks.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 5</span>
+          <h3>Communicating Over Networks</h3>
+          <p>TCP versus UDP, the Berkeley Socket API, and your first networked programs. Build clients and servers that talk across the Internet.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">TCP</span>
+            <span class="chapter-tag">UDP</span>
+            <span class="chapter-tag">Sockets</span>
+            <span class="chapter-tag">netcat</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch6-web-services-and-apis.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 6</span>
+          <h3>Web Services &amp; APIs</h3>
+          <p>HTTP, REST, JSON, and CoAP &mdash; the protocols and data formats that let machines talk to each other across the web. Build and consume real APIs.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">HTTP</span>
+            <span class="chapter-tag">REST</span>
+            <span class="chapter-tag">JSON</span>
+            <span class="chapter-tag">CoAP</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch7-mqtt-and-pubsub.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 7</span>
+          <h3>Publish-Subscribe &amp; MQTT</h3>
+          <p>The pub/sub pattern decouples IoT producers from consumers. Learn MQTT, the protocol that powers millions of IoT deployments, and explore the server-side stack.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">MQTT</span>
+            <span class="chapter-tag">Pub/Sub</span>
+            <span class="chapter-tag">Mosquitto</span>
+            <span class="chapter-tag">Flask</span>
+          </div>
+        </a>
+
+      </div>
+    </section>
+
+    <!-- Part III: Wireless Communications -->
+    <section class="part-section" id="part-3">
+      <div class="part-header">
+        <span class="part-number">Part III</span>
+        <h2 class="part-title">Wireless Communications</h2>
+      </div>
+      <p class="part-description">
+        How do signals travel through the air? These chapters explore the physical layer, medium access control,
+        and the wireless protocols that make IoT possible.
+      </p>
+      <div class="chapters-grid">
+
+        <a href="chapters/ch8-physical-layer.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 8</span>
+          <h3>The Physical Layer</h3>
+          <p>Radio-frequency communications, modulation, signal propagation, and the physics of wireless links.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">RF</span>
+            <span class="chapter-tag">Modulation</span>
+            <span class="chapter-tag">Propagation</span>
+            <span class="chapter-tag">Antennas</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch9-medium-access.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 9</span>
+          <h3>Medium Access &amp; Wireless Protocols</h3>
+          <p>How devices share the airwaves: ALOHA, CSMA, scheduling, and IoT wireless standards like Zigbee and Bluetooth.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">MAC</span>
+            <span class="chapter-tag">Zigbee</span>
+            <span class="chapter-tag">BLE</span>
+            <span class="chapter-tag">WiFi</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch10-wifi-cellular.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 10</span>
+          <h3>WiFi &amp; Cellular Networks</h3>
+          <p>The two dominant wireless technologies: WiFi evolution from 802.11b to WiFi 7, and cellular from 1G to 5G.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">WiFi</span>
+            <span class="chapter-tag">Cellular</span>
+            <span class="chapter-tag">OFDM</span>
+            <span class="chapter-tag">5G</span>
+          </div>
+        </a>
+
+      </div>
+    </section>
+
+    <!-- Part IV: Embedded Systems -->
+    <section class="part-section" id="part-4">
+      <div class="part-header">
+        <span class="part-number">Part IV</span>
+        <h2 class="part-title">Embedded Systems</h2>
+      </div>
+      <p class="part-description">
+        The "things" in IoT are physical devices with sensors, actuators, and tight power budgets.
+        Learn to design hardware, manage energy, and interface with the physical world.
+      </p>
+      <div class="chapters-grid">
+
+        <a href="chapters/ch11-sensors-actuators.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 11</span>
+          <h3>Sensors, ADC &amp; Actuators</h3>
+          <p>From analog signals to digital data, and from digital commands to physical action. The interface between cyber and physical.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">Sensors</span>
+            <span class="chapter-tag">ADC</span>
+            <span class="chapter-tag">GrovePi</span>
+            <span class="chapter-tag">Actuators</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch12-embedded-hardware.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 12</span>
+          <h3>Embedded Hardware &amp; Concurrency</h3>
+          <p>SoC architectures, RTOS, concurrency patterns, and inter-chip communication for IoT devices.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">SoC</span>
+            <span class="chapter-tag">RTOS</span>
+            <span class="chapter-tag">I2C/SPI</span>
+            <span class="chapter-tag">Concurrency</span>
+          </div>
+        </a>
+
+      </div>
+    </section>
+
+    <!-- Part V: Intelligence & Control -->
+    <section class="part-section" id="part-5">
+      <div class="part-header">
+        <span class="part-number">Part V</span>
+        <h2 class="part-title">Intelligence &amp; Control</h2>
+      </div>
+      <p class="part-description">
+        Raw sensor data becomes useful through processing, estimation, and learning. These chapters
+        cover signal processing, control systems, machine learning, and the AI frontier.
+      </p>
+      <div class="chapters-grid">
+
+        <a href="chapters/ch13-signal-processing.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 13</span>
+          <h3>Signal Processing &amp; Control</h3>
+          <p>Filtering noise, estimating parameters, and closing the loop with feedback control systems.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">Filtering</span>
+            <span class="chapter-tag">FFT</span>
+            <span class="chapter-tag">PID</span>
+            <span class="chapter-tag">Sampling</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch14-machine-learning.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 14</span>
+          <h3>Machine Learning for IoT</h3>
+          <p>Data-driven classification, model training, and deploying ML on resource-constrained devices.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">Classification</span>
+            <span class="chapter-tag">scikit-learn</span>
+            <span class="chapter-tag">k-NN</span>
+            <span class="chapter-tag">Edge ML</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch15-rl-genai.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 15</span>
+          <h3>Reinforcement Learning &amp; Generative AI</h3>
+          <p>Learning from interaction, landmark AI results, and the large language model revolution reshaping IoT.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">RL</span>
+            <span class="chapter-tag">AlphaGo</span>
+            <span class="chapter-tag">LLMs</span>
+            <span class="chapter-tag">GenAI</span>
+          </div>
+        </a>
+
+      </div>
+    </section>
+
+    <!-- Part VI: Security & Scale -->
+    <section class="part-section" id="part-6">
+      <div class="part-header">
+        <span class="part-number">Part VI</span>
+        <h2 class="part-title">Security &amp; Scale</h2>
+      </div>
+      <p class="part-description">
+        As systems grow, so do the challenges. These chapters tackle distributed computing, data privacy,
+        and the security mechanisms that protect IoT from threats.
+      </p>
+      <div class="chapters-grid">
+
+        <a href="chapters/ch16-distributed-computing.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 16</span>
+          <h3>Distributed Computing</h3>
+          <p>Cloud and edge computing, data storage at scale, and the architectural patterns of production IoT systems.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">Cloud</span>
+            <span class="chapter-tag">Edge</span>
+            <span class="chapter-tag">MapReduce</span>
+            <span class="chapter-tag">Containers</span>
+          </div>
+        </a>
+
+        <a href="chapters/ch17-security-privacy.html" class="chapter-card animate-fade-up">
+          <span class="chapter-number">Chapter 17</span>
+          <h3>Security &amp; Privacy</h3>
+          <p>Encryption, authentication, data integrity, and the unique security challenges of billions of connected devices.</p>
+          <div class="chapter-tags">
+            <span class="chapter-tag">Encryption</span>
+            <span class="chapter-tag">TLS</span>
+            <span class="chapter-tag">Authentication</span>
+            <span class="chapter-tag">Privacy</span>
+          </div>
+        </a>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <p>
+      <strong>The Internet of Things</strong> &middot; An Interactive Web Book<br>
+      &copy; <a href="https://anrg.usc.edu">Bhaskar Krishnamachari</a>, 2026<br>
+      <a href="about.html" style="font-size: 0.8rem; margin-top: 0.5rem; display: inline-block;">About this book</a>
+    </p>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

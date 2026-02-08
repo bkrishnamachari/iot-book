@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 3: Programming with Python - The Internet of Things</title>
+  <meta name="description" content="Python essentials for IoT development: data structures, OOP, type hints, NumPy, and functional programming patterns.">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#why-python">Why Python?</a></li>
+        <li><a href="#python-vs-c">Python vs C</a></li>
+        <li><a href="#data-structures">Data Structures</a></li>
+        <li><a href="#functions-and-classes">Functions and Classes</a></li>
+        <li><a href="#type-hints">Type Hints</a></li>
+        <li><a href="#numpy-and-matplotlib">NumPy and Matplotlib</a></li>
+        <li><a href="#advanced-patterns">Advanced Python Patterns</a></li>
+        <li><a href="#programming-paradigms">Programming Paradigms</a></li>
+      </ul>
+    </aside>
+
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 3</span>
+        <h1>Programming with Python</h1>
+        <p class="chapter-subtitle">The language that makes IoT development accessible, powerful, and even enjoyable.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 3, 4 &amp; 6</span>
+          <span>~20 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 2 (Linux command line basics). Some prior programming experience helpful but not required.</em></p>
+        <ul>
+          <li>Write Python programs using core data structures: lists, dictionaries, tuples, and sets</li>
+          <li>Define functions and classes following object-oriented programming principles</li>
+          <li>Use type hints to write self-documenting, maintainable code</li>
+          <li>Perform numerical computation and visualization with NumPy and Matplotlib</li>
+          <li>Apply advanced patterns: list comprehensions, generators, decorators, and context managers</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: Why Python?
+           ============================================================ -->
+      <h2 id="why-python">Why Python?</h2>
+
+      <p class="lead">
+        In the winter of 1989, a Dutch programmer named Guido van Rossum was looking for a
+        "hobby" programming project to keep him occupied during the Christmas holiday. The result
+        of that project would go on to become one of the most widely used programming languages
+        on the planet. Python was born out of a simple but radical idea: programming should be
+        <em>accessible</em>.
+      </p>
+
+      <figure class="figure-portrait">
+        <img src="../images/people/guido-van-rossum.jpg" alt="Guido van Rossum" loading="lazy">
+        <figcaption>Guido van Rossum, Python creator. CC BY-SA 4.0.</figcaption>
+      </figure>
+
+      <p>
+        Van Rossum had spent years working with a teaching language called ABC and with the
+        systems-level language C. He loved the readability of ABC but wanted something more
+        powerful and extensible. Python was his synthesis &mdash; a language that reads almost
+        like English pseudocode, yet is capable enough to build everything from web servers to
+        scientific simulations. Python 1.0 was officially released in 1994, followed by Python 2.0
+        in 2000 (which introduced list comprehensions and garbage collection), and Python 3.0 in
+        2008 (which made bold, backward-incompatible changes to fix long-standing design issues).
+        Today, Python 3 is the standard, and it is the version we use throughout this course.
+      </p>
+
+      <div class="callout callout-history">
+        <div class="callout-title">A Brief Timeline</div>
+        <p>
+          <strong>1989</strong> &mdash; Guido van Rossum begins Python as a holiday project.<br>
+          <strong>1994</strong> &mdash; Python 1.0 released with functions, modules, and exception handling.<br>
+          <strong>2000</strong> &mdash; Python 2.0 brings list comprehensions and a full garbage collector.<br>
+          <strong>2008</strong> &mdash; Python 3.0 makes a clean break: <code>print</code> becomes a function, Unicode is default, and integer division behaves correctly.
+        </p>
+      </div>
+
+      <p>
+        What makes Python particularly compelling for this course is its versatility. Python is not
+        locked into a single programming paradigm. It supports <strong>procedural</strong> programming
+        (writing step-by-step instructions), <strong>object-oriented</strong> programming (organizing
+        code into classes and objects), and <strong>functional</strong> programming (treating computation
+        as the evaluation of mathematical functions). This multi-paradigm nature means you can pick
+        the right tool for the job rather than forcing every problem into a single mold.
+      </p>
+
+      <p>
+        In the world of IoT, Python has become the lingua franca. It is the dominant language in
+        data science and machine learning (through libraries like NumPy, pandas, and TensorFlow),
+        it is the standard scripting language on the Raspberry Pi, and it is used extensively for
+        prototyping distributed systems, writing web APIs, and orchestrating cloud services. When
+        you need to read sensor data, send it over MQTT, process it with a machine learning model,
+        and display the results on a web dashboard, Python lets you do all of that in a single,
+        coherent ecosystem. That is why we invest a full chapter in mastering it here.
+      </p>
+
+      <!-- ============================================================
+           Section 2: Python vs C
+           ============================================================ -->
+      <h2 id="python-vs-c">Python vs C: What's Different?</h2>
+
+      <p class="lead">
+        If you have experience with C &mdash; and most electrical engineering students do &mdash;
+        Python will feel like a breath of fresh air. Many of the ceremony and boilerplate that C
+        requires simply vanish in Python. But this simplicity is not without trade-offs, and
+        understanding the differences helps you appreciate what Python is doing for you behind
+        the scenes.
+      </p>
+
+      <p>
+        The most immediately striking difference is structure. In C, every program needs a
+        <code>main()</code> function as its entry point, statements are terminated with semicolons,
+        and code blocks are delimited by curly braces. Python discards all of that. There is no
+        required <code>main()</code> function &mdash; you simply write code and it runs top-to-bottom.
+        Semicolons are gone. And instead of curly braces, Python uses <em>indentation</em> to define
+        blocks. This is not merely a stylistic convention; it is part of the language syntax. If your
+        indentation is wrong, your program will not run. This forces a consistency that many
+        programmers come to appreciate: in Python, code that looks clean <em>is</em> clean.
+      </p>
+
+      <p>
+        Perhaps the most profound difference is Python's <strong>dynamic typing</strong>. In C, you must
+        declare the type of every variable before you use it: <code>int x = 5;</code>. In Python, you
+        simply write <code>x = 5</code>, and the interpreter figures out that <code>x</code> is an
+        integer. You can even reassign <code>x</code> to a string on the very next line, and Python
+        will not complain. This flexibility accelerates development &mdash; you spend less time
+        thinking about types and more time thinking about logic &mdash; but it also means certain
+        categories of bugs only surface at runtime rather than at compile time.
+      </p>
+
+      <p>
+        Python also handles memory for you entirely. There are no pointers, no <code>malloc</code>,
+        no <code>free</code>. Objects are allocated automatically and cleaned up by a
+        <span class="key-term" data-note-id="note-garbage-collector">garbage collector</span>
+        when they are no longer needed. Strings in Python are <strong>immutable</strong> &mdash; once
+        created, they cannot be changed in place. If you "modify" a string, Python creates a
+        new string behind the scenes. This is a departure from C's character arrays, which can be
+        mutated freely.
+      </p>
+      <aside class="margin-note" id="note-garbage-collector">An automatic memory management system that reclaims memory occupied by objects that are no longer in use by the program.</aside>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>C</th>
+              <th>Python</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Entry point</td>
+              <td><code>int main() { ... }</code> required</td>
+              <td>No <code>main()</code> required; code runs top-to-bottom</td>
+            </tr>
+            <tr>
+              <td>Statement terminator</td>
+              <td>Semicolons required</td>
+              <td>Newlines (no semicolons)</td>
+            </tr>
+            <tr>
+              <td>Block delimiters</td>
+              <td>Curly braces <code>{ }</code></td>
+              <td>Indentation (whitespace)</td>
+            </tr>
+            <tr>
+              <td>Typing</td>
+              <td>Static &mdash; declared at compile time</td>
+              <td>Dynamic &mdash; inferred at runtime</td>
+            </tr>
+            <tr>
+              <td>Memory management</td>
+              <td>Manual (<code>malloc</code>/<code>free</code>, pointers)</td>
+              <td>Automatic (garbage collection, no pointers)</td>
+            </tr>
+            <tr>
+              <td>Strings</td>
+              <td>Mutable character arrays</td>
+              <td>Immutable string objects</td>
+            </tr>
+            <tr>
+              <td>I/O</td>
+              <td><code>printf()</code>, <code>scanf()</code></td>
+              <td><code>print()</code>, <code>input()</code></td>
+            </tr>
+            <tr>
+              <td>Functions</td>
+              <td>Declared with return type and parameter types</td>
+              <td>Declared with <code>def</code>; no types required</td>
+            </tr>
+            <tr>
+              <td>Libraries</td>
+              <td><code>#include &lt;stdio.h&gt;</code></td>
+              <td><code>import os</code></td>
+            </tr>
+            <tr>
+              <td>Compilation</td>
+              <td>Compiled to machine code</td>
+              <td>Interpreted (or bytecode compiled)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Let us see the difference in practice. Here is the classic "Hello, World!" in both languages.
+        Notice how Python's version requires just a single line of meaningful code, while C demands
+        a preprocessor directive, a function declaration, a return statement, and careful punctuation.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">C</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>#include &lt;stdio.h&gt;
+
+int main() {
+    printf("Hello, World!\n");
+    return 0;
+}</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>print("Hello, World!")</code></pre>
+      </div>
+
+      <p>
+        That single line is a complete, runnable Python program. No headers, no boilerplate, no
+        semicolons. For small scripts, quick prototypes, and the kind of rapid iteration that IoT
+        development demands, this conciseness is a genuine advantage. It also makes Python an
+        excellent first language for those new to programming &mdash; which is exactly what Guido
+        van Rossum intended all those years ago.
+      </p>
+
+      <!-- ============================================================
+           Section 3: Data Structures
+           ============================================================ -->
+      <h2 id="data-structures">Data Structures</h2>
+
+      <p class="lead">
+        Every program of substance manipulates collections of data. Python ships with a
+        rich set of built-in data structures that cover the vast majority of everyday needs,
+        eliminating the need to implement your own linked lists, hash maps, or dynamic arrays
+        from scratch.
+      </p>
+
+      <h3>Lists</h3>
+
+      <p>
+        The <span class="key-term" data-note-id="note-list">list</span>
+        is Python's workhorse data structure. A list is an ordered, <strong>mutable</strong>
+        sequence of elements. You can mix types freely &mdash; a list can contain integers, strings,
+        other lists, or even functions &mdash; though in practice, lists of a single type are the
+        most common. Lists support indexing (starting at zero), slicing, appending, inserting, and
+        removing elements.
+      </p>
+      <aside class="margin-note" id="note-list">An ordered, mutable collection of items. Lists can hold elements of mixed types and support indexing, slicing, appending, and iteration.</aside>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Creating and manipulating lists
+sensors = ["temperature", "humidity", "pressure"]
+readings = [22.5, 45.0, 1013.25]
+
+# Indexing and slicing
+first = sensors[0]           # "temperature"
+last_two = sensors[1:]       # ["humidity", "pressure"]
+
+# Mutating in place
+sensors.append("light")      # ["temperature", "humidity", "pressure", "light"]
+sensors[0] = "temp"          # ["temp", "humidity", "pressure", "light"]
+
+# Lists can hold mixed types (though this is less common)
+mixed = [42, "hello", 3.14, [1, 2, 3]]
+
+# Iteration
+for sensor in sensors:
+    print(f"Reading from: {sensor}")</code></pre>
+      </div>
+
+      <h3>Tuples</h3>
+
+      <p>
+        A <span class="key-term" data-note-id="note-tuple">tuple</span>
+        looks like a list but is <strong>immutable</strong> &mdash; once created, its contents cannot
+        be changed. Tuples are defined with parentheses (or simply with commas) and are typically used
+        for fixed collections of related values, like a GPS coordinate or a database row. Because they
+        are immutable, tuples can be used as dictionary keys and set members, which lists cannot.
+      </p>
+      <aside class="margin-note" id="note-tuple">An ordered, immutable sequence. Once created, its elements cannot be changed. Often used for fixed collections like coordinates or database records.</aside>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Tuples: immutable ordered sequences
+gps_location = (34.0207, -118.2868)  # USC campus
+rgb_color = (255, 99, 71)             # Tomato red
+
+# Unpacking
+latitude, longitude = gps_location
+print(f"Lat: {latitude}, Lon: {longitude}")
+
+# Tuples as dictionary keys (lists cannot do this)
+sensor_positions = {
+    (1, 0): "hallway",
+    (2, 3): "kitchen",
+    (0, 5): "roof"
+}
+
+# Attempting to modify a tuple raises an error:
+# gps_location[0] = 35.0  # TypeError: 'tuple' object does not support item assignment</code></pre>
+      </div>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            { title: 'List (Mutable)', items: ['Ordered sequence', 'Allows duplicates', 'Can modify in place', 'my_list = [1, 2, 3]', 'O(1) index access'] },
+            { title: 'Tuple (Immutable)', items: ['Ordered sequence', 'Allows duplicates', 'Cannot modify', 'my_tuple = (1, 2, 3)', 'O(1) index access'] },
+            { title: 'Lists vs Tuples' }
+          );
+        </script>
+        <figcaption>Figure 3.1 — Lists are mutable sequences; tuples are immutable. Choose tuples for fixed data.</figcaption>
+      </div>
+
+      <h3>Dictionaries</h3>
+
+      <p>
+        The <span class="key-term" data-note-id="note-dictionary">dictionary</span>
+        is Python's built-in hash map, storing data as key-value pairs. Dictionaries are
+        extraordinarily useful in IoT programming. Sensor readings naturally map to dictionaries:
+        the key is the sensor name, the value is the reading. JSON payloads &mdash; the lingua franca
+        of web APIs &mdash; map directly to Python dictionaries. If you understand dictionaries well,
+        you will find that an enormous number of real-world data problems become straightforward.
+      </p>
+      <aside class="margin-note" id="note-dictionary">An unordered (insertion-ordered since Python 3.7) collection of key-value pairs. Keys must be immutable; values can be anything.</aside>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Dictionaries: key-value pairs
+sensor_data = {
+    "temperature": 22.5,
+    "humidity": 45.0,
+    "pressure": 1013.25,
+    "timestamp": "2025-09-15T14:30:00Z"
+}
+
+# Accessing values
+temp = sensor_data["temperature"]       # 22.5
+ts = sensor_data.get("timestamp", "N/A")  # Safe access with default
+
+# Adding and updating
+sensor_data["light"] = 850              # Add new key
+sensor_data["temperature"] = 23.1       # Update existing key
+
+# Iterating over keys and values
+for key, value in sensor_data.items():
+    print(f"{key}: {value}")
+
+# Nested dictionaries (common in JSON)
+device = {
+    "id": "rpi-001",
+    "location": {"lat": 34.0207, "lon": -118.2868},
+    "sensors": ["temperature", "humidity"]
+}</code></pre>
+      </div>
+
+      <h3>Shallow Copy vs Deep Copy</h3>
+
+      <p>
+        One of the most common sources of bugs for Python beginners involves copying mutable objects.
+        When you assign a list to a new variable, you are not creating a copy &mdash; you are creating
+        a new <em>reference</em> to the same object in memory. Modifying one variable modifies the other.
+        This behavior trips up many programmers who come from languages where assignment means copying.
+      </p>
+
+      <div class="callout callout-warning">
+        <div class="callout-title">Watch Out: Shallow vs Deep Copy</div>
+        <p>
+          A <strong>shallow copy</strong> (using <code>list.copy()</code> or <code>list[:]</code>)
+          creates a new outer list, but the inner objects are still references to the originals. If
+          your list contains other mutable objects (like nested lists), changes to those inner objects
+          will affect both the original and the copy.
+        </p>
+        <p>
+          A <strong>deep copy</strong> (using <code>copy.deepcopy()</code>) recursively copies everything,
+          creating a fully independent clone. Use deep copy when your data structures are nested.
+        </p>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import copy
+
+# Reference (NOT a copy)
+a = [1, [2, 3], 4]
+b = a             # b points to the SAME object as a
+b[0] = 99
+print(a)          # [99, [2, 3], 4]  -- a was changed too!
+
+# Shallow copy
+a = [1, [2, 3], 4]
+c = a.copy()      # or c = a[:]
+c[0] = 99
+print(a)          # [1, [2, 3], 4]   -- outer list is independent
+c[1][0] = 99
+print(a)          # [1, [99, 3], 4]  -- inner list is SHARED!
+
+# Deep copy
+a = [1, [2, 3], 4]
+d = copy.deepcopy(a)
+d[1][0] = 99
+print(a)          # [1, [2, 3], 4]   -- completely independent</code></pre>
+      </div>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            { title: 'Shallow Copy', items: ['Copies top-level object', 'Nested objects shared', 'Changes to nested affect both', 'copy.copy(obj)'] },
+            { title: 'Deep Copy', items: ['Copies all levels', 'Nested objects independent', 'Fully independent clone', 'copy.deepcopy(obj)'] },
+            { title: 'Shallow vs Deep Copy', leftColor: 'var(--accent-gold)', rightColor: 'var(--accent-teal)' }
+          );
+        </script>
+        <figcaption>Figure 3.2 — Shallow copies share nested references; deep copies are fully independent.</figcaption>
+      </div>
+
+      <h3>Iterators and Looping</h3>
+
+      <p>
+        Python's <code>for</code> loop is fundamentally different from C's. Rather than iterating
+        over an index that you increment manually, Python iterates directly over the <em>elements</em>
+        of a collection. The syntax <code>for element in collection</code> is clean, expressive,
+        and less error-prone than manual indexing. This pattern works with lists, tuples, dictionaries,
+        strings, files, and any object that implements Python's
+        <span class="key-term" data-note-id="note-iterator-protocol">iterator protocol</span>.
+      </p>
+      <aside class="margin-note" id="note-iterator-protocol">An object that implements the __iter__() and __next__() methods, allowing it to be used in for loops and other iteration contexts.</aside>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Pythonic iteration -- no indices needed
+devices = ["rpi-001", "rpi-002", "rpi-003"]
+
+for device in devices:
+    print(f"Pinging {device}...")
+
+# When you DO need the index, use enumerate()
+for i, device in enumerate(devices):
+    print(f"Device {i}: {device}")
+
+# Iterating over dictionary keys and values
+config = {"port": 8080, "host": "0.0.0.0", "debug": True}
+for key, value in config.items():
+    print(f"{key} = {value}")
+
+# The range() function generates a sequence of numbers
+for i in range(5):       # 0, 1, 2, 3, 4
+    print(i)
+
+for i in range(2, 10, 3):  # 2, 5, 8
+    print(i)</code></pre>
+      </div>
+
+      <!-- Predict the Output Quizzes -->
+      <details class="chapter-quiz">
+        <summary>Predict the Output — Challenge 1</summary>
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-lang">Python</span>
+          </div>
+          <pre><code>a = [1, 2, 3]
+b = a
+b.append(4)
+print(len(a))</code></pre>
+        </div>
+        <p class="quiz-question">What does <code>print(len(a))</code> output?</p>
+        <ul class="quiz-options">
+          <li>3</li>
+          <li data-correct>4</li>
+          <li>An error is raised</li>
+          <li>None</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>4</strong> — Because <code>b = a</code> does not copy the list; both <code>a</code> and <code>b</code> point to the same object. Appending to <code>b</code> also modifies <code>a</code>.</p>
+        </div>
+      </details>
+
+      <details class="chapter-quiz">
+        <summary>Predict the Output — Challenge 2</summary>
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-lang">Python</span>
+          </div>
+          <pre><code>d = {"x": 1, "y": 2}
+d["z"] = d["x"] + d["y"]
+print(d["z"])</code></pre>
+        </div>
+        <p class="quiz-question">What does <code>print(d["z"])</code> output?</p>
+        <ul class="quiz-options">
+          <li>1</li>
+          <li>2</li>
+          <li data-correct>3</li>
+          <li>A KeyError is raised</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>3</strong> — The new key <code>"z"</code> is assigned the sum of <code>d["x"]</code> (1) and <code>d["y"]</code> (2).</p>
+        </div>
+      </details>
+
+      <details class="chapter-quiz">
+        <summary>Predict the Output — Challenge 3</summary>
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-lang">Python</span>
+          </div>
+          <pre><code>t = (10, 20, 30)
+a, b, c = t
+print(b)</code></pre>
+        </div>
+        <p class="quiz-question">What does <code>print(b)</code> output?</p>
+        <ul class="quiz-options">
+          <li>10</li>
+          <li data-correct>20</li>
+          <li>30</li>
+          <li>(10, 20, 30)</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><strong>20</strong> — Tuple unpacking assigns each element to a variable in order: <code>a=10</code>, <code>b=20</code>, <code>c=30</code>.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 4: Functions and Classes
+           ============================================================ -->
+      <h2 id="functions-and-classes">Functions and Classes</h2>
+
+      <p class="lead">
+        Functions and classes are the two primary tools for organizing code in Python.
+        Functions let you encapsulate a piece of logic so you can reuse it and reason about
+        it in isolation. Classes let you bundle data and behavior together into coherent units
+        that model real-world entities &mdash; a perfect fit for IoT, where you are
+        constantly modeling sensors, devices, and network connections.
+      </p>
+
+      <h3>Defining Functions</h3>
+
+      <p>
+        In Python, you define a function with the <code>def</code> keyword, followed by the
+        function name and its parameters in parentheses. There is no need to declare a return
+        type &mdash; a function can return anything, or nothing at all. Default parameter
+        values, variable-length argument lists, and keyword arguments give Python functions
+        a flexibility that would require substantial boilerplate in C.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Basic function definition
+def celsius_to_fahrenheit(celsius):
+    """Convert a temperature from Celsius to Fahrenheit."""
+    return celsius * 9 / 5 + 32
+
+print(celsius_to_fahrenheit(22.5))  # 72.5
+
+# Default parameters
+def connect(host="localhost", port=1883):
+    """Connect to an MQTT broker."""
+    print(f"Connecting to {host}:{port}...")
+    # ... connection logic ...
+
+connect()                     # Uses defaults: localhost:1883
+connect("broker.hivemq.com")  # Custom host, default port
+connect(port=8883)            # Default host, custom port
+
+# Multiple return values (actually returns a tuple)
+def min_max(values):
+    return min(values), max(values)
+
+lo, hi = min_max([3, 1, 4, 1, 5, 9])
+print(f"Min: {lo}, Max: {hi}")  # Min: 1, Max: 9</code></pre>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">What happens when you try to modify a tuple after creation? <code>t = (1, 2, 3); t[0] = 10</code></p>
+        <ul class="quiz-options">
+          <li>The tuple is updated to (10, 2, 3)</li>
+          <li>A new tuple (10, 2, 3) is created</li>
+          <li data-correct>A TypeError is raised</li>
+          <li>The operation silently fails</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">Tuples are <strong>immutable</strong> in Python. Attempting to assign to an index raises <code>TypeError: 'tuple' object does not support item assignment</code>. If you need to modify elements, use a list instead.</p>
+        </div>
+      </details>
+
+      <h3>Classes and Objects</h3>
+
+      <p>
+        Object-oriented programming in Python is straightforward and uncluttered. A class
+        is defined with the <code>class</code> keyword. The <code>__init__</code> method
+        serves as the constructor, and the first parameter of every method is
+        <code>self</code> &mdash; a reference to the instance, analogous to <code>this</code>
+        in C++ or Java, but explicitly declared. Instance variables are created by assigning
+        to <code>self.variable_name</code> inside the constructor.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>class TemperatureSensor:
+    """A simple model of a temperature sensor."""
+
+    def __init__(self, sensor_id, location):
+        self.sensor_id = sensor_id      # Public attribute
+        self.location = location        # Public attribute
+        self._readings = []             # "Private" by convention (single underscore)
+        self.__calibration = 0.0        # Name-mangled (double underscore)
+
+    def record(self, value):
+        """Record a new temperature reading."""
+        adjusted = value + self.__calibration
+        self._readings.append(adjusted)
+
+    def average(self):
+        """Return the average of all recorded readings."""
+        if not self._readings:
+            return None
+        return sum(self._readings) / len(self._readings)
+
+    def set_calibration(self, offset):
+        """Set a calibration offset for the sensor."""
+        self.__calibration = offset
+
+    def __str__(self):
+        return f"Sensor({self.sensor_id} @ {self.location})"
+
+
+# Using the class
+sensor = TemperatureSensor("TMP-001", "Room 204")
+sensor.set_calibration(-0.3)
+sensor.record(22.5)
+sensor.record(23.1)
+sensor.record(22.8)
+
+print(sensor)                   # Sensor(TMP-001 @ Room 204)
+print(f"Average: {sensor.average():.1f}")  # Average: 22.5</code></pre>
+      </div>
+
+      <h3>Public and Private Members</h3>
+
+      <p>
+        Python does not have the <code>public</code>, <code>private</code>, and
+        <code>protected</code> keywords that languages like Java and C++ provide. Instead,
+        it relies on <em>naming conventions</em>. A single leading underscore
+        (<code>_variable</code>) signals that an attribute is intended for internal use &mdash;
+        it is a polite request, not an enforcement. Other code <em>can</em> still access it,
+        but the convention says "please don't." A double leading underscore
+        (<code>__variable</code>) triggers Python's
+        <span class="key-term" data-note-id="note-name-mangling">name mangling</span>,
+        which renames the attribute internally to <code>_ClassName__variable</code>. This makes
+        accidental access harder, but determined access is still possible. Python's philosophy
+        is "we're all consenting adults here" &mdash; the language trusts you to respect
+        conventions rather than enforcing them with rigid access controls.
+      </p>
+      <aside class="margin-note" id="note-name-mangling">Python internally renames __variable to _ClassName__variable, making accidental access from subclasses or external code more difficult (but not impossible).</aside>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Convention, Not Enforcement</div>
+        <p>
+          In Python, <code>_private_var</code> means "this is an implementation detail, don't
+          touch it from outside the class." But nothing stops you from doing so. The community
+          norm is to respect the underscore convention. Double underscores (<code>__var</code>)
+          provide slightly stronger protection through name mangling, but even that can be
+          circumvented. The real protection comes from good design and clear documentation.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">In Python, what does the <code>self</code> parameter in a class method refer to?</p>
+        <ul class="quiz-options">
+          <li>The class definition itself</li>
+          <li data-correct>The specific instance calling the method</li>
+          <li>The parent class in an inheritance chain</li>
+          <li>A global reference to all instances</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><code>self</code> refers to the specific instance of the class that is calling the method. It allows the method to access and modify the attributes of that particular instance, distinguishing it from other instances of the same class.</p>
+        </div>
+      </details>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTreeDiagram({
+            label: 'object',
+            color: 'var(--accent-gold)',
+            children: [
+              { label: 'Animal', color: 'var(--accent-cardinal)', children: [
+                { label: 'Dog', color: 'var(--accent-teal)' },
+                { label: 'Cat', color: 'var(--accent-teal)' }
+              ]},
+              { label: 'Vehicle', color: 'var(--accent-cardinal)', children: [
+                { label: 'Car', color: 'var(--accent-teal)' },
+                { label: 'Bike', color: 'var(--accent-teal)' }
+              ]}
+            ]
+          }, { title: 'Python Class Inheritance' });
+        </script>
+        <figcaption>Figure 3.3 — Python class inheritance: all classes inherit from object.</figcaption>
+      </div>
+
+      <h3>String Built-in Functions</h3>
+
+      <p>
+        Strings in Python are objects with a rich set of built-in methods. Since strings are
+        immutable, every method that appears to "modify" a string actually returns a new string.
+        These methods are invaluable when parsing sensor data, formatting log messages, or
+        processing text-based protocols.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Common string operations
+message = "  Temperature: 22.5C  "
+
+message.strip()            # "Temperature: 22.5C" (remove whitespace)
+message.lower()            # "  temperature: 22.5c  "
+message.upper()            # "  TEMPERATURE: 22.5C  "
+message.replace("C", "F")  # "  Temperature: 22.5F  "
+
+# Splitting and joining
+csv_line = "temp,22.5,humidity,45.0"
+fields = csv_line.split(",")   # ["temp", "22.5", "humidity", "45.0"]
+rejoined = " | ".join(fields)  # "temp | 22.5 | humidity | 45.0"
+
+# f-strings (formatted string literals) -- Python 3.6+
+name = "RPi-001"
+temp = 22.5
+print(f"Device {name} reports {temp:.1f} degrees")
+
+# Checking content
+"22.5".isnumeric()     # False (contains a dot)
+"hello".isalpha()      # True
+"TEMP".isupper()       # True
+"sensor_01".startswith("sensor")  # True</code></pre>
+      </div>
+
+      <!-- ============================================================
+           Section 5: Type Hints
+           ============================================================ -->
+      <h2 id="type-hints">Type Hints</h2>
+
+      <p class="lead">
+        Python's dynamic typing is a double-edged sword. It makes writing code fast and
+        flexible, but it also means you can pass a string where an integer was expected and
+        not discover the mistake until your program crashes at 3 AM. Type hints, introduced
+        in Python 3.5 and refined in subsequent versions, offer a middle ground: optional
+        annotations that document what types a function expects and returns, without
+        sacrificing Python's dynamic nature.
+      </p>
+
+      <p>
+        The key insight &mdash; and the source of a common misconception &mdash; is that
+        <strong>type hints are NOT enforced at runtime</strong>. Python will happily ignore them.
+        They exist for three audiences: <em>you</em> (the developer, who can read the code more
+        easily), your <em>editor</em> (which can provide better autocomplete and catch type errors
+        before you run the code), and your <em>teammates</em> (who can understand your API without
+        reading the implementation). Think of type hints as executable documentation: they describe
+        your intent but do not constrain the interpreter.
+      </p>
+
+      <h3>Variable and Function Annotations</h3>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Variable annotations
+name: str = "Raspberry Pi"
+age: int = 3
+temperature: float = 22.5
+is_active: bool = True
+sensors: list[str] = ["temp", "humidity", "pressure"]
+
+# Function annotations
+def greet(user: str, age: int) -> str:
+    """Return a greeting string for the given user."""
+    return f"Hello, {user}! You are {age} years old."
+
+# This works fine at runtime, even though types are "wrong"
+result = greet("Alice", 25)    # Correct usage
+result = greet(42, "oops")     # Also runs! Python does not enforce hints.</code></pre>
+      </div>
+
+      <div class="callout callout-important">
+        <div class="callout-title">Type Hints Are for Developers, Not the Runtime</div>
+        <p>
+          Running <code>greet(42, "oops")</code> will <em>not</em> raise a TypeError just because
+          the type hints say the first argument should be a <code>str</code>. Python's interpreter
+          completely ignores annotations at runtime. To catch these errors before they cause problems,
+          use a static type checker like <strong>mypy</strong> or rely on your IDE's built-in analysis.
+        </p>
+      </div>
+
+      <h3>Enforcing Types at Runtime</h3>
+
+      <p>
+        If you truly need runtime type enforcement &mdash; for example, in a public-facing API
+        where callers might pass unexpected types &mdash; you must implement it yourself.
+        The standard approach uses <code>isinstance()</code> to check the type and raises a
+        <code>TypeError</code> if the check fails. This is explicit and clear, which aligns
+        with Python's philosophy that "explicit is better than implicit."
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>def greet_strict(user: str, age: int) -> str:
+    """Greet a user, with runtime type checking."""
+    if not isinstance(user, str):
+        raise TypeError(f"Expected str for user, got {type(user).__name__}")
+    if not isinstance(age, int):
+        raise TypeError(f"Expected int for age, got {type(age).__name__}")
+    return f"Hello, {user}! You are {age} years old."
+
+# Correct usage
+print(greet_strict("Alice", 25))  # "Hello, Alice! You are 25 years old."
+
+# Incorrect usage -- now we get a clear error at runtime
+try:
+    print(greet_strict(42, "oops"))
+except TypeError as e:
+    print(f"Error: {e}")  # "Error: Expected str for user, got int"</code></pre>
+      </div>
+
+      <p>
+        In practice, most Python code relies on type hints plus a static checker rather than
+        runtime enforcement. The runtime checks shown above are reserved for boundaries where
+        untrusted or external data enters your system &mdash; a web API endpoint, a message
+        received over MQTT, or user input from the command line. Inside your own codebase,
+        type hints and good testing are usually sufficient.
+      </p>
+
+      <!-- ============================================================
+           Section 6: NumPy and Matplotlib
+           ============================================================ -->
+      <h2 id="numpy-and-matplotlib">NumPy and Matplotlib</h2>
+
+      <p class="lead">
+        When you work with sensor data, signal processing, or machine learning, you
+        quickly outgrow Python's built-in lists. NumPy (Numerical Python) is the foundation
+        of Python's scientific computing ecosystem, providing fast, memory-efficient arrays and
+        a vast library of mathematical operations. Matplotlib is its visual companion, turning
+        arrays of numbers into publication-quality plots.
+      </p>
+
+      <p>
+        A NumPy array looks superficially like a Python list, but under the hood it is a
+        contiguous block of memory with elements of a single data type. This uniformity allows
+        NumPy to perform operations in compiled C code rather than interpreted Python loops,
+        yielding speedups of 10x to 100x for numerical work. When you write
+        <code>np.sin(x)</code>, where <code>x</code> is an array of a million values, NumPy
+        computes the sine of every element in a single vectorized operation &mdash; no Python
+        loop required.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import numpy as np
+
+# Creating arrays
+a = np.array([1, 2, 3, 4, 5])
+zeros = np.zeros(10)             # [0. 0. 0. 0. 0. 0. 0. 0. 0. 0.]
+ones = np.ones((3, 3))           # 3x3 matrix of ones
+
+# np.linspace: evenly spaced points over an interval
+t = np.linspace(0, 1, 100)      # 100 points from 0 to 1
+
+# Vectorized operations (no loops needed)
+y = np.sin(2 * np.pi * t)       # Sine wave with period 1 second
+z = a ** 2                        # [1, 4, 9, 16, 25]
+
+# Matrix operations
+A = np.array([[1, 2], [3, 4]])
+B = np.array([[5, 6], [7, 8]])
+C = A @ B                        # Matrix multiplication
+print(C)                          # [[19 22], [43 50]]
+
+# Statistical operations
+data = np.random.randn(1000)     # 1000 samples from standard normal
+print(f"Mean: {data.mean():.3f}")
+print(f"Std:  {data.std():.3f}")</code></pre>
+      </div>
+
+      <p>
+        Matplotlib provides a MATLAB-like plotting interface through its <code>pyplot</code>
+        module. For IoT development, you will use it to visualize sensor data, inspect
+        signals, and debug your processing pipelines. The following example combines NumPy
+        and Matplotlib to plot a sine wave &mdash; a fundamental building block for
+        understanding signal processing, which we will revisit in later chapters.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Plotting a Sine Wave</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import numpy as np
+import matplotlib.pyplot as plt
+
+# Signal parameters
+amplitude = 2.0       # Peak amplitude
+frequency = 5.0       # Frequency in Hz
+phase = np.pi / 4     # Phase offset in radians
+duration = 1.0        # Duration in seconds
+sample_rate = 1000    # Samples per second
+
+# Generate the time axis
+t = np.linspace(0, duration, int(sample_rate * duration), endpoint=False)
+
+# Generate the sine wave: y(t) = A * sin(2*pi*f*t + phi)
+y = amplitude * np.sin(2 * np.pi * frequency * t + phase)
+
+# Plot
+plt.figure(figsize=(10, 4))
+plt.plot(t, y, color='#1B6B6D', linewidth=1.5, label=f'{frequency} Hz sine wave')
+plt.xlabel('Time (seconds)')
+plt.ylabel('Amplitude')
+plt.title(f'Sine Wave: A={amplitude}, f={frequency} Hz, φ={phase:.2f} rad')
+plt.grid(True, alpha=0.3)
+plt.legend()
+plt.tight_layout()
+plt.show()</code></pre>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Tip: Understanding the Sine Wave Equation</div>
+        <p>
+          The equation <code>y(t) = A * sin(2*pi*f*t + phi)</code> is the foundation of signal
+          processing. <strong>A</strong> controls the peak height (amplitude),
+          <strong>f</strong> controls how many oscillations per second (frequency in Hz),
+          and <strong>phi</strong> shifts the wave left or right (phase). By adjusting these
+          three parameters, you can represent any pure sinusoidal signal. Real-world signals are
+          composed of many such sinusoids combined &mdash; an idea formalized by Fourier analysis.
+        </p>
+      </div>
+
+      <p>
+        Together, NumPy and Matplotlib form the foundation on which more advanced libraries are
+        built. Pandas extends NumPy arrays into labeled DataFrames for tabular data. SciPy adds
+        signal processing, optimization, and statistics. Scikit-learn provides machine learning
+        algorithms that operate on NumPy arrays. When you master NumPy, you gain access to this
+        entire ecosystem.
+      </p>
+
+      <!-- ============================================================
+           Section 7: Advanced Python Patterns
+           ============================================================ -->
+      <h2 id="advanced-patterns">Advanced Python Patterns</h2>
+
+      <p class="lead">
+        As you grow more fluent in Python, you will encounter a set of powerful patterns that
+        allow you to express complex data transformations concisely. These are not just syntactic
+        sugar &mdash; they represent a way of thinking about computation that emphasizes
+        transformation, filtering, and composition over explicit loops and mutation.
+      </p>
+
+      <h3>List Comprehensions</h3>
+
+      <p>
+        A list comprehension is a compact way to create a new list by transforming and optionally
+        filtering the elements of an existing iterable. It replaces what would be a multi-line
+        loop with a single expressive line. The syntax is
+        <code>[expression for item in iterable if condition]</code>.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Traditional loop
+squares = []
+for x in range(10):
+    squares.append(x ** 2)
+
+# List comprehension (same result, one line)
+squares = [x ** 2 for x in range(10)]
+# [0, 1, 4, 9, 16, 25, 36, 49, 64, 81]
+
+# With filtering
+even_squares = [x ** 2 for x in range(10) if x % 2 == 0]
+# [0, 4, 16, 36, 64]
+
+# Processing sensor data
+raw_readings = [22.5, -999, 23.1, 22.8, -999, 23.5]
+valid = [r for r in raw_readings if r != -999]
+# [22.5, 23.1, 22.8, 23.5]</code></pre>
+      </div>
+
+      <h3>Lambda Functions</h3>
+
+      <p>
+        A <code>lambda</code> is an anonymous, single-expression function. It is useful
+        when you need a small function for a brief moment &mdash; for example, as a sort key
+        or a callback &mdash; and defining a full <code>def</code> function would be overkill.
+        The syntax is <code>lambda parameters: expression</code>.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># A named function
+def double(x):
+    return x * 2
+
+# The same thing as a lambda
+double = lambda x: x * 2
+
+print(double(5))  # 10
+
+# Lambdas shine as inline arguments
+devices = [
+    {"name": "rpi-001", "temp": 22.5},
+    {"name": "rpi-003", "temp": 19.8},
+    {"name": "rpi-002", "temp": 24.1},
+]
+
+# Sort by temperature
+devices.sort(key=lambda d: d["temp"])
+# [{'name': 'rpi-003', 'temp': 19.8}, {'name': 'rpi-001', 'temp': 22.5}, ...]</code></pre>
+      </div>
+
+      <h3>map() and filter()</h3>
+
+      <p>
+        The <code>map()</code> function applies a function to every element of an iterable,
+        returning a new iterable of results. The <code>filter()</code> function keeps only
+        the elements for which a function returns <code>True</code>. Both are functional
+        programming staples, and while list comprehensions can achieve the same results,
+        <code>map</code> and <code>filter</code> are particularly clear when you are
+        composing operations or working with existing named functions.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># map: apply a function to every element
+celsius = [0, 20, 37, 100]
+fahrenheit = list(map(lambda c: c * 9/5 + 32, celsius))
+# [32.0, 68.0, 98.6, 212.0]
+
+# filter: keep elements that pass a test
+readings = [22.5, -1.0, 23.1, 150.0, 22.8, -999]
+valid = list(filter(lambda r: 0 <= r <= 50, readings))
+# [22.5, 23.1, 22.8]
+
+# Combining map and filter
+result = list(map(
+    lambda c: round(c * 9/5 + 32, 1),
+    filter(lambda c: c > 0, celsius)
+))
+# [68.0, 98.6, 212.0]</code></pre>
+      </div>
+
+      <h3>zip()</h3>
+
+      <p>
+        The <code>zip()</code> function takes two or more iterables and pairs up their elements
+        into tuples, stopping at the shortest iterable. It is invaluable when you have parallel
+        lists &mdash; for example, a list of sensor names and a corresponding list of readings &mdash;
+        and need to process them together.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># zip: pair up elements from multiple iterables
+sensors = ["temperature", "humidity", "pressure"]
+readings = [22.5, 45.0, 1013.25]
+units = ["°C", "%", "hPa"]
+
+for sensor, reading, unit in zip(sensors, readings, units):
+    print(f"{sensor}: {reading} {unit}")
+# temperature: 22.5 °C
+# humidity: 45.0 %
+# pressure: 1013.25 hPa
+
+# Creating a dictionary from two lists
+sensor_dict = dict(zip(sensors, readings))
+# {"temperature": 22.5, "humidity": 45.0, "pressure": 1013.25}</code></pre>
+      </div>
+
+      <!-- ============================================================
+           Section 8: Programming Paradigms
+           ============================================================ -->
+      <h2 id="programming-paradigms">Programming Paradigms</h2>
+
+      <p class="lead">
+        A programming paradigm is a fundamental style of organizing and thinking about
+        computation. Different paradigms lead to different ways of structuring your code,
+        and understanding them helps you choose the right approach for each problem.
+        Python's strength is that it does not force you into a single paradigm &mdash;
+        it lets you mix and match as appropriate.
+      </p>
+
+      <h3>The Three Major Paradigms</h3>
+
+      <p>
+        <strong>Procedural programming</strong> is the most straightforward paradigm. You write
+        a sequence of instructions that the computer executes step by step, organized into
+        functions that can call each other. C is the archetypal procedural language. When your
+        problem is naturally sequential &mdash; read data, process it, write output &mdash;
+        procedural code is clear and direct.
+      </p>
+
+      <p>
+        <strong>Object-oriented programming (OOP)</strong> organizes code around <em>objects</em>
+        that encapsulate data and behavior. An object bundles together its state (attributes) and
+        the operations that act on that state (methods). Languages like C++ and Java are
+        built around this paradigm. OOP shines when you are modeling entities with clear
+        identities and behaviors &mdash; a sensor that records readings, a network connection
+        that sends and receives messages, a device that has a location and a status.
+      </p>
+
+      <p>
+        <strong>Functional programming</strong> treats computation as the evaluation of
+        mathematical functions, emphasizing immutability and avoiding side effects. In a purely
+        functional style, functions take inputs and return outputs without modifying any external
+        state. Haskell and Erlang are designed around this paradigm. Functional patterns like
+        <code>map</code>, <code>filter</code>, and list comprehensions make code concise and
+        easier to reason about, especially when processing streams of data &mdash; a common
+        pattern in IoT systems where sensor readings flow continuously through processing
+        pipelines.
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Paradigm</th>
+              <th>Key Idea</th>
+              <th>Canonical Languages</th>
+              <th>Best For</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Procedural</td>
+              <td>Step-by-step instructions in functions</td>
+              <td>C, Pascal, Fortran</td>
+              <td>Sequential tasks, scripts, system programming</td>
+            </tr>
+            <tr>
+              <td>Object-Oriented</td>
+              <td>Data + behavior bundled in objects</td>
+              <td>C++, Java, C#</td>
+              <td>Modeling entities, large codebases, APIs</td>
+            </tr>
+            <tr>
+              <td>Functional</td>
+              <td>Pure functions, immutability, composition</td>
+              <td>Haskell, Erlang, Lisp</td>
+              <td>Data pipelines, concurrency, transformations</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Python supports all three paradigms. You can write a purely procedural script that reads
+        a sensor and logs its output. You can build an object-oriented framework with classes
+        for devices, sensors, and networks. You can use functional patterns to transform streams
+        of data through pipelines of <code>map</code>, <code>filter</code>, and
+        <code>reduce</code>. In practice, good Python code mixes paradigms fluidly: you might
+        define a class that represents a sensor (OOP), implement its data processing method
+        using list comprehensions (functional), and write a procedural script that ties everything
+        together.
+      </p>
+
+      <h3>Becoming a Programmer</h3>
+
+      <p>
+        Learning to program is not just about memorizing syntax. It is about developing a
+        way of thinking &mdash; the ability to break down problems, see patterns, and build
+        solutions incrementally. The lecture offers several pieces of advice that are worth
+        taking to heart.
+      </p>
+
+      <p>
+        <strong>Learn by doing.</strong> Reading about programming is necessary but not
+        sufficient. You develop skill by writing code, making mistakes, debugging, and
+        iterating. Every bug you solve teaches you something that no textbook can.
+        Work through the exercises in this course with your hands on the keyboard, not
+        just your eyes on the screen.
+      </p>
+
+      <p>
+        <strong>Read others' code.</strong> Browse open-source projects on GitHub. Read the
+        source code of the libraries you use. You will absorb idioms, patterns, and
+        conventions that make your own code better. Pay attention not just to <em>what</em>
+        the code does, but <em>how</em> it is organized &mdash; function lengths, naming
+        conventions, directory structure, error handling.
+      </p>
+
+      <p>
+        <strong>Practice pair programming.</strong> Working alongside another programmer,
+        taking turns "driving" (typing) and "navigating" (reviewing), accelerates learning
+        for both parties. You discover different approaches, catch mistakes earlier, and
+        build the communication skills that professional software development demands.
+      </p>
+
+      <p>
+        <strong>Don't reinvent the wheel.</strong> Before writing your own implementation
+        of something, check whether a well-tested library already exists. Python's ecosystem
+        is enormous. For HTTP requests, use <code>requests</code>. For JSON parsing, use
+        the built-in <code>json</code> module. For MQTT, use <code>paho-mqtt</code>. Standing
+        on the shoulders of others lets you focus on the unique logic of your application.
+      </p>
+
+      <p>
+        <strong>Learn testing.</strong> Test-driven development (TDD) &mdash; writing tests
+        <em>before</em> you write the code they verify &mdash; is a discipline that produces
+        more reliable software. Even if you do not practice strict TDD, writing tests for
+        your code gives you confidence when making changes, catches regressions early, and
+        forces you to think about edge cases. Python's <code>pytest</code> library makes
+        testing approachable and even enjoyable.
+      </p>
+
+      <blockquote>
+        "First, solve the problem. Then, write the code."
+        <cite>&mdash; John Johnson</cite>
+      </blockquote>
+
+      <p>
+        As you work through the remaining chapters of this course, you will use Python constantly:
+        to build networked applications with sockets, to communicate over MQTT, to process
+        sensor data with NumPy, and to deploy machine learning models. The investment you make
+        in learning Python well will pay dividends in every chapter that follows.
+      </p>
+
+      <!-- Chapter Navigation -->
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Choose the right Python data structure for a given problem (list vs dict vs set vs tuple)</li>
+          <li>Design classes with proper encapsulation and use inheritance where appropriate</li>
+          <li>Add type annotations to function signatures and explain why they improve code quality</li>
+          <li>Create NumPy arrays, perform vectorized operations, and plot data with Matplotlib</li>
+          <li>Recognize and use Pythonic patterns: comprehensions, unpacking, <code>with</code> statements, and <code>*args/**kwargs</code></li>
+        </ul>
+      </div>
+
+      <nav class="chapter-nav">
+        <a href="ch2-linux-command-line.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous</span>
+          <span class="chapter-nav-title">Your Linux Toolkit</span>
+        </a>
+        <a href="ch4-how-the-internet-works.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">How the Internet Works</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

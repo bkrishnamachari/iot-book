@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 11: Sensors, ADC &amp; Actuators - The Internet of Things</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <!-- Sidebar TOC -->
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#sensor-actuator-ecosystem">The Sensor-Actuator Ecosystem</a></li>
+        <li><a href="#sensors">Sensors: Perceiving the Physical World</a></li>
+        <li><a href="#light-sensors" class="toc-h3">Light Sensors</a></li>
+        <li><a href="#temperature-sensors" class="toc-h3">Temperature Sensors</a></li>
+        <li><a href="#mems-sensors" class="toc-h3">MEMS Sensors</a></li>
+        <li><a href="#biomedical-sensors">Biomedical Sensors</a></li>
+        <li><a href="#adc">Analog-to-Digital Conversion</a></li>
+        <li><a href="#pwm-and-dac">PWM &amp; Digital-to-Analog Conversion</a></li>
+        <li><a href="#analog-circuits">Analog Circuits &amp; the Op-Amp</a></li>
+        <li><a href="#board-level-design">Board-Level Hardware Design</a></li>
+        <li><a href="#actuators">Actuators: Acting on the Physical World</a></li>
+        <li><a href="#the-complete-picture">The Complete Picture</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 11</span>
+        <h1>Sensors, ADC &amp; Actuators</h1>
+        <p class="chapter-subtitle">How IoT devices perceive the physical world through sensors, convert analog signals to digital data, and act upon their environment through actuators.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 12&ndash;13</span>
+          <span>~25 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 3 (Python basics). Familiarity with basic circuits (voltage, resistance) helpful.</em></p>
+        <ul>
+          <li>Classify sensors by their physical principle and output type (analog vs digital)</li>
+          <li>Explain how an ADC converts an analog voltage to a digital value and calculate resolution</li>
+          <li>Interface common sensors (temperature, light, ultrasonic) with a Raspberry Pi using GrovePi</li>
+          <li>Describe common actuator types (motors, servos, LEDs, relays) and their control interfaces</li>
+          <li>Design an end-to-end sensing pipeline: sensor selection, ADC configuration, data processing, and actuation</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: The Sensor-Actuator Ecosystem
+           ============================================================ -->
+      <h2 id="sensor-actuator-ecosystem">The Sensor-Actuator Ecosystem</h2>
+
+      <p class="lead">
+        Every Internet of Things device, at its most fundamental level, is a bridge between the physical world and the digital one. On one side are <strong>sensors</strong> &mdash; devices that measure changes in physical phenomena like temperature, light, motion, and sound, and produce electronic signals that a computer can process. On the other side are <strong>actuators</strong> &mdash; devices that receive digital commands and translate them into physical actions: spinning a motor, opening a valve, sounding an alarm. Between them sits the <span class="key-term" data-note-id="note-adc">analog-to-digital converter</span> (ADC), the critical component that translates the continuous, analog signals of the physical world into the discrete, digital numbers that software can manipulate.
+      </p>
+<aside class="margin-note" id="note-adc">A circuit that converts continuous analog voltage signals into discrete digital values. The resolution (number of bits) and sampling rate determine the fidelity of the conversion.</aside>
+
+      <p>
+        A typical wireless <span class="key-term" data-note-id="note-embedded-system">embedded device</span> consists of several key components: a <strong>low-power microprocessor</strong> that runs the application logic, a <strong>wireless radio transceiver</strong> for communication, <strong>sensors</strong> that gather data from the environment, <strong>actuators</strong> that affect the environment, and an <strong>energy source</strong> (typically a battery or energy harvester). This architecture is remarkably consistent across the IoT landscape &mdash; whether you are building a soil moisture monitor for a farm, a vibration sensor for a factory floor, or a wearable health tracker. The vast majority of microprocessors in the world &mdash; an estimated 98% &mdash; are found in embedded devices rather than in laptops or servers, underscoring how pervasive this form of computing has become.
+      </p>
+<aside class="margin-note" id="note-embedded-system">An electronic system that performs a dedicated task within a larger system. Embedded systems combine computation, sensing, actuation, and communication in a single integrated device.</aside>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createLayerDiagram([
+            { label: 'Application Software', description: 'Data processing, ML inference, decision logic', color: '#7C3AED' },
+            { label: 'Microprocessor', description: 'Low-power CPU running application code', color: 'var(--accent-cardinal)' },
+            { label: 'ADC / DAC', description: 'Analog-to-digital and digital-to-analog conversion', color: 'var(--accent-gold)' },
+            { label: 'Sensors & Actuators', description: 'Physical world interface: measure and act', color: 'var(--accent-teal)' },
+            { label: 'Physical World', description: 'Temperature, light, motion, sound, pressure', color: '#059669' }
+          ], { title: 'Embedded Device Architecture Stack' });
+        </script>
+        <figcaption>Figure 11.1 &mdash; The embedded device architecture stack. Sensors and actuators interface with the physical world at the bottom, while application software runs at the top. ADCs and DACs bridge the analog-digital divide.</figcaption>
+      </div>
+
+      <p>
+        In this chapter, we will explore each component of this ecosystem in detail. We begin with sensors &mdash; the eyes and ears of IoT &mdash; covering the most important types and the physical principles behind them. We then examine the ADC process that makes sensor data usable by digital systems, including the critical tradeoffs between resolution and speed. We explore the analog circuit building blocks &mdash; particularly the operational amplifier &mdash; that condition sensor signals before digitization. We walk through the board-level hardware design process that turns a circuit concept into a physical product. And we conclude with actuators &mdash; the hands of IoT &mdash; that close the loop by acting on the physical world based on the intelligence derived from sensor data.
+      </p>
+
+      <!-- ============================================================
+           Section 2: Sensors
+           ============================================================ -->
+      <h2 id="sensors">Sensors: Perceiving the Physical World</h2>
+
+      <p class="lead">
+        A sensor is a device that measures changes in some physical phenomenon &mdash; temperature, light intensity, acceleration, chemical concentration, electrical activity of the heart &mdash; and produces an analog or digital electronic signal as output. The range of measurable phenomena is vast: temperature, light, humidity, moisture, sound, ultrasound, infrared radiation, barometric pressure, acceleration, angular velocity, motion, distance, location, gas concentrations, images, video, and an array of biomedical signals including ECG, EEG, heart rate, blood pressure, and galvanic skin response. Each type of sensor exploits a different physical principle to convert a real-world quantity into an electrical signal that a microprocessor can read.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTreeDiagram({
+            label: 'Sensors',
+            color: 'var(--accent-cardinal)',
+            children: [
+              { label: 'Environmental', color: 'var(--accent-teal)', children: [
+                { label: 'Light / IR', color: 'var(--accent-gold)' },
+                { label: 'Temperature', color: 'var(--accent-gold)' },
+                { label: 'Humidity', color: 'var(--accent-gold)' }
+              ]},
+              { label: 'Mechanical', color: 'var(--accent-teal)', children: [
+                { label: 'Accelerometer', color: 'var(--accent-gold)' },
+                { label: 'Gyroscope', color: 'var(--accent-gold)' },
+                { label: 'Pressure', color: 'var(--accent-gold)' }
+              ]},
+              { label: 'Biomedical', color: 'var(--accent-teal)', children: [
+                { label: 'ECG / EEG', color: 'var(--accent-gold)' },
+                { label: 'fNIRS', color: 'var(--accent-gold)' },
+                { label: 'SpO\u2082', color: 'var(--accent-gold)' }
+              ]}
+            ]
+          }, { title: 'Sensor Taxonomy', nodeWidth: 110 });
+        </script>
+        <figcaption>Figure 11.2 &mdash; A taxonomy of common IoT sensors grouped by what they measure. Environmental sensors detect ambient conditions, mechanical sensors detect motion and force, and biomedical sensors monitor physiological signals.</figcaption>
+      </div>
+
+      <p>
+        It is worth appreciating the sheer diversity of physical principles that sensors exploit. A photoresistor changes its electrical resistance in response to light. A thermistor changes resistance in response to temperature. A piezoelectric crystal generates a voltage when mechanically stressed. A Hall effect sensor detects magnetic fields. An electrochemical sensor responds to specific gas molecules. In every case, some physical phenomenon is converted into an electrical signal that varies in a predictable, measurable way. The art of sensor design lies in making that conversion as sensitive, linear, and repeatable as possible.
+      </p>
+
+      <h3 id="light-sensors">Light Sensors</h3>
+
+      <p>
+        One of the simplest and most instructive sensors is the <strong>photoresistor</strong>, also called a <strong>light-dependent resistor</strong> (LDR). Made from a semiconductor material called cadmium sulfide, a photoresistor&rsquo;s electrical resistance changes as a function of light intensity: as light increases, resistance decreases, allowing more current to flow. This beautifully simple relationship &mdash; governed by Ohm&rsquo;s law, V = IR &mdash; makes photoresistors easy to interface with a microcontroller.
+      </p>
+
+      <p>
+        In practice, a photoresistor is typically placed in a <strong>voltage divider</strong> circuit alongside a fixed resistor R<sub>1</sub>. The output voltage V<sub>out</sub> at the midpoint is given by V<sub>out</sub> = V<sub>supply</sub> &times; R<sub>1</sub> / (R<sub>1</sub> + R<sub>p</sub>), where R<sub>p</sub> is the photoresistor&rsquo;s resistance, which varies with light intensity. By reading this voltage with an ADC, the microcontroller obtains a digital value proportional to the ambient light level. A bright room might yield a photoresistor resistance of a few hundred ohms, while a dark room could push it to several megaohms &mdash; a dynamic range spanning four orders of magnitude. This simple circuit is the foundation of smart lighting systems, daylight-harvesting dimmers, and ambient light sensors in smartphones and displays.
+      </p>
+
+      <h3 id="temperature-sensors">Temperature Sensors</h3>
+
+      <p>
+        A <strong>thermistor</strong> is a resistor whose resistance depends on temperature. There are two types. A <strong>PTC</strong> (Positive Temperature Coefficient) thermistor, often made from polycrystalline ceramic, increases in resistance as temperature rises. An <strong>NTC</strong> (Negative Temperature Coefficient) thermistor, typically made from powdered metal oxides, decreases in resistance as temperature rises. NTC thermistors are far more common in IoT applications because their response curve provides good sensitivity across the temperature ranges most relevant to environmental monitoring.
+      </p>
+
+      <p>
+        The raw signal from a thermistor is a resistance change, which translates to a small voltage change in a divider circuit. To make this signal suitable for an ADC, the voltage must be <strong>conditioned</strong>: amplified to use the full dynamic range of the ADC and offset to center the expected temperature range within that range. An <strong>op-amp circuit</strong> (which we will explore in detail later in this chapter) in a non-inverting configuration with an inverting reference provides both offset and gain, increasing measurement accuracy. This pattern &mdash; sensor produces a weak analog signal, analog circuitry conditions it, ADC digitizes it &mdash; is the universal template for sensor interfacing.
+      </p>
+
+      <h3 id="mems-sensors">MEMS Sensors</h3>
+
+      <p>
+        <span class="key-term" data-note-id="note-mems">MEMS</span> (Micro-Electro-Mechanical Systems) are components on the order of 1 to 100 micrometers in size &mdash; small enough that electrostatic forces, magnetic fields, and fluid dynamics (surface tension, viscosity) play a dominant role in their behavior. MEMS technology is used to build microsensors including <strong>accelerometers</strong>, <strong>pressure sensors</strong>, and <strong>gyroscopes</strong>. These three are often combined into a single package called an <strong>Inertial Measurement Unit</strong> (IMU), which may also include a magnetometer for compass heading. IMUs are ubiquitous in smartphones, drones, fitness trackers, and automotive safety systems.
+      </p>
+<aside class="margin-note" id="note-mems">Micro-Electro-Mechanical Systems &mdash; miniaturized devices combining electrical and mechanical components at the micrometer scale. MEMS accelerometers in your smartphone detect orientation and motion.</aside>
+
+      <p>
+        Researchers at USC have developed a <strong>MEMS FBAR</strong> (Film Bulk Acoustic Resonator) sensor that exploits the piezoelectric effect for high-sensitivity mass detection. The device uses the <strong>Sauerbrey equation</strong>, which relates the mass deposited on a piezoelectric crystal to the resulting change in its resonant frequency. Because frequency can be measured with extreme precision, FBAR sensors can detect mass changes on the order of picograms &mdash; enabling applications in chemical sensing, biosensing, and environmental monitoring at sensitivities that traditional sensors cannot approach.
+      </p>
+
+      <!-- ============================================================
+           Section 3: Biomedical Sensors
+           ============================================================ -->
+      <h2 id="biomedical-sensors">Biomedical Sensors</h2>
+
+      <p class="lead">
+        Among the most consequential IoT applications are those that monitor human health. Biomedical sensors convert physiological signals into electronic data that can be processed, transmitted, and analyzed &mdash; enabling everything from continuous heart monitoring to non-invasive brain imaging. The combination of miniaturized sensors, wireless communication, and machine learning is making it possible to detect medical conditions earlier, monitor patients outside of clinical settings, and personalize treatment in ways that were previously impossible.
+      </p>
+
+      <p>
+        The <strong>electrocardiogram</strong> (ECG) is one of the most important biomedical measurements. An ECG records the electrical activity of the heart through electrodes placed on the skin. The characteristic ECG waveform consists of several components: the <strong>P wave</strong> (atrial contraction), the <strong>QRS complex</strong> (ventricular depolarization and contraction &mdash; the main pumping action), and the <strong>T wave</strong> (ventricular re-polarization, as the heart resets for the next beat). The electrodes monitor biopotential voltages that reflect the electrical stimulation preceding mechanical muscle contraction.
+      </p>
+
+      <p>
+        ECG sensing has remarkable clinical detection capabilities. Beyond measuring heart rate, ECG analysis can detect <strong>cholesterol clogging</strong> in coronary arteries, evidence of <strong>past heart attacks</strong> (myocardial infarction), <strong>enlargement of one side of the heart</strong>, and <strong>abnormal rhythms</strong> (arrhythmias) including atrial fibrillation, which is a leading cause of stroke. The <strong>AD8232</strong>, an integrated signal conditioning block from Analog Devices, is specifically designed for ECG and other biopotential measurement applications. It extracts, amplifies, and filters the small biopotential signals &mdash; which are typically only a few millivolts &mdash; even in the presence of noise from motion and remote electrode placement. The AD8232 has become a popular choice for wearable IoT health monitors because of its small size, low power consumption, and single-supply operation.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createWaveformDiagram([
+            { time: 0.0, value: 0.0 },
+            { time: 0.04, value: 0.0 },
+            { time: 0.08, value: 0.15 },
+            { time: 0.12, value: 0.25 },
+            { time: 0.16, value: 0.15 },
+            { time: 0.20, value: 0.0 },
+            { time: 0.28, value: -0.05 },
+            { time: 0.32, value: -0.1 },
+            { time: 0.34, value: 0.8 },
+            { time: 0.36, value: 1.0 },
+            { time: 0.38, value: -0.3 },
+            { time: 0.42, value: 0.0 },
+            { time: 0.48, value: 0.0 },
+            { time: 0.56, value: 0.2 },
+            { time: 0.60, value: 0.3 },
+            { time: 0.64, value: 0.2 },
+            { time: 0.68, value: 0.05 },
+            { time: 0.72, value: 0.0 },
+            { time: 0.80, value: 0.0 }
+          ], {
+            title: 'ECG Waveform: P-QRS-T Complex',
+            xLabel: 'Time (seconds)',
+            yLabel: 'Voltage (mV)',
+            annotations: [
+              { time: 0.12, label: 'P' },
+              { time: 0.36, label: 'QRS' },
+              { time: 0.60, label: 'T' }
+            ]
+          });
+        </script>
+        <figcaption>Figure 11.3 &mdash; The ECG waveform showing the P wave (atrial contraction), QRS complex (ventricular depolarization), and T wave (ventricular repolarization). Each component provides diagnostic information about cardiac function.</figcaption>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Reading an Analog Sensor (GrovePi + Raspberry Pi)</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import grovepi
+import time
+
+# Light sensor connected to analog port A0
+# Temperature sensor connected to analog port A1
+LIGHT_PORT = 0
+TEMP_PORT = 1
+
+print("Sensor readings (Ctrl+C to stop):")
+print(f"{'Time':>8}  {'Light':>8}  {'Temp (raw)':>10}")
+print("-" * 30)
+
+try:
+    while True:
+        # Read 10-bit analog values (0-1023)
+        light = grovepi.analogRead(LIGHT_PORT)
+        temp_raw = grovepi.analogRead(TEMP_PORT)
+
+        # Convert raw ADC value to approximate temperature
+        # (depends on specific thermistor and voltage divider)
+        resistance = (1023.0 - temp_raw) * 10000.0 / temp_raw
+        temp_c = 1.0 / (1.0/298.15 + 1.0/3975.0 * (
+            __import__('math').log(resistance / 10000.0)
+        )) - 273.15
+
+        timestamp = time.strftime("%H:%M:%S")
+        print(f"{timestamp:>8}  {light:>8}  {temp_c:>9.1f}°C")
+        time.sleep(2)
+except KeyboardInterrupt:
+    print("\nStopped.")</code></pre>
+      </div>
+
+      <p>
+        The code above demonstrates the sensor-to-software pipeline in action. The GrovePi shield on a Raspberry Pi provides 10-bit ADCs (0&ndash;1023 range) for reading analog sensors. The light sensor reading is used directly as a relative brightness value, while the temperature sensor reading requires conversion &mdash; first from an ADC value to a resistance (via the voltage divider equation), then from resistance to temperature (via the Steinhart-Hart equation for the NTC thermistor). This two-step conversion &mdash; ADC value to physical quantity &mdash; is typical of all analog sensor interfaces.
+      </p>
+
+      <p>
+        <strong>Functional Near-Infrared Spectroscopy</strong> (fNIRS) represents a different approach to biomedical sensing. By shining near-infrared light through the skull and measuring the reflected light, fNIRS can detect changes in blood oxygen levels in the cerebral cortex &mdash; a proxy for neural activity. Unlike fMRI, which requires a massive, stationary scanner, fNIRS can be implemented as a wearable headband, making it suitable for studying motor control, speech, and cognitive processes in natural settings. Researchers in psychology and education use fNIRS to study brain activity during real-world tasks &mdash; reading, speaking, problem-solving &mdash; in ways that would be impossible inside an fMRI machine.
+      </p>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">An NTC thermistor is placed in a voltage divider circuit with a 10 k&Omega; fixed resistor. As the temperature increases, what happens to the voltage measured at the midpoint?</p>
+        <ul class="quiz-options">
+          <li>It stays the same</li>
+          <li>It depends on the supply voltage only</li>
+          <li data-correct>It changes because the thermistor&rsquo;s resistance decreases with rising temperature, altering the voltage divider ratio</li>
+          <li>It always increases linearly with temperature</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">An <strong>NTC thermistor</strong> has a Negative Temperature Coefficient: its resistance <em>decreases</em> as temperature increases. In a voltage divider, this change in resistance alters the ratio of the two resistances, changing the output voltage. The exact direction of change depends on how the divider is configured (thermistor on top vs. bottom), but the key insight is that the voltage changes predictably with temperature, which is exactly what makes it useful as a sensor.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 4: Analog-to-Digital Conversion
+           ============================================================ -->
+      <h2 id="adc">Analog-to-Digital Conversion</h2>
+
+      <p class="lead">
+        Sensors produce analog signals &mdash; continuously varying voltages that represent the physical quantity being measured. But microprocessors work with digital values &mdash; discrete numbers represented as sequences of bits. The <strong>analog-to-digital converter</strong> (ADC) bridges this gap, translating the continuous voltage from a sensor into a digital number that software can store, process, and transmit. Understanding how ADCs work &mdash; and the tradeoffs they impose &mdash; is essential for any IoT engineer, because the ADC determines the fundamental fidelity of every measurement in your system.
+      </p>
+
+      <p>
+        An ADC is characterized by two key parameters. The <strong>resolution</strong>, measured in bits (M), determines how many distinct digital values the converter can produce: an M-bit ADC divides the full-scale voltage range (E<sub>FSR</sub>) into 2<sup>M</sup> intervals. The voltage corresponding to the least significant bit (LSB) is E<sub>FSR</sub> / 2<sup>M</sup> &mdash; any voltage change smaller than one LSB is invisible to the ADC. A 10-bit ADC with a 3.3V range has an LSB of about 3.2 mV, while a 16-bit ADC with the same range resolves down to about 50 &mu;V. The second parameter is the <strong>sampling rate</strong> &mdash; how many conversions the ADC performs per second. Together, resolution and sampling rate determine how faithfully the digital representation captures the original analog signal.
+      </p>
+
+      <p>
+        Before conversion, the analog signal passes through a <strong>sample-and-hold</strong> circuit &mdash; a switch and capacitor that captures the voltage at a precise instant and holds it steady while the ADC performs its conversion. Without sample-and-hold, the input voltage could change during conversion, producing erroneous results. This seemingly simple circuit is critical to accurate digitization. The switch closes briefly to charge the capacitor to the input voltage, then opens while the ADC converts. The capacitor holds the voltage steady during the conversion time, which may range from nanoseconds (Flash ADC) to milliseconds (Counter-Type ADC).
+      </p>
+
+      <p>
+        Two fundamental ADC architectures illustrate the resolution-speed tradeoff. The <strong>Flash ADC</strong> (parallel comparator ADC) is the fastest type: it uses 2<sup>M</sup>&minus;1 comparators in parallel, each set to a different reference voltage, to convert the input in a single clock cycle. A 3-bit Flash ADC uses 7 comparators; a 10-bit Flash ADC would need 1,023 comparators. This brute-force parallelism provides blazing speed but becomes prohibitively expensive and power-hungry at high resolutions. Flash ADCs are used where speed is paramount &mdash; video digitization, radar, oscilloscopes &mdash; typically at 8 bits or fewer.
+      </p>
+
+      <p>
+        The <strong>Counter-Type ADC</strong> takes the opposite approach: it uses a single comparator, a counter, and a digital-to-analog converter (DAC). The counter increments from zero, feeding each value to the DAC, which converts it to a voltage. The comparator checks whether the DAC&rsquo;s output has reached the input voltage. When it does, the counter&rsquo;s current value is the digital output. This is much simpler and cheaper than a Flash ADC, but much slower &mdash; in the worst case, a 10-bit conversion requires 1,024 clock cycles. Counter-Type ADCs are suitable for slowly varying signals like temperature, where speed is less important than simplicity and cost.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
+            {
+              title: 'Flash ADC',
+              items: [
+                'Parallel comparators',
+                'Single-cycle conversion',
+                'Very fast (GHz rates)',
+                'Needs 2\u1D39\u207B\u00B9 comparators',
+                'Expensive at high resolution',
+                'Used: video, radar, scopes'
+              ]
+            },
+            {
+              title: 'Counter-Type ADC',
+              items: [
+                'Single comparator + counter',
+                'Iterative conversion',
+                'Slower (up to 2\u1D39 cycles)',
+                'Minimal hardware',
+                'Low cost, low power',
+                'Used: temperature, slow signals'
+              ]
+            },
+            { title: 'Flash vs. Counter-Type ADC' }
+          );
+        </script>
+        <figcaption>Figure 11.4 &mdash; Comparing Flash and Counter-Type ADC architectures. Flash ADCs trade hardware complexity for speed; Counter-Type ADCs trade speed for simplicity. The choice depends on signal bandwidth and power budget.</figcaption>
+      </div>
+
+      <p>
+        A fundamental tradeoff in ADC design is <strong>sampling rate versus resolution</strong>. Generally, higher resolution means lower maximum sampling rate, because finer quantization requires more time (Counter-Type) or more hardware (Flash). When selecting an ADC for an IoT application, you must consider the characteristics of the signal: a vibration sensor monitoring machinery at 10 kHz needs a fast ADC with modest resolution, while a precision temperature logger that samples once per second can use a slow, high-resolution ADC. This tradeoff shapes every sensor system design, from wearable health monitors to industrial process control.
+      </p>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">A 12-bit ADC has a full-scale voltage range of 3.3V. What is the smallest voltage change it can detect (the LSB voltage)?</p>
+        <ul class="quiz-options">
+          <li>3.3 mV</li>
+          <li>1.0 mV</li>
+          <li data-correct>3.3V / 4096 &asymp; 0.81 mV</li>
+          <li>3.3V / 12 &asymp; 0.275V</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">A 12-bit ADC produces 2<sup>12</sup> = 4096 distinct values. The LSB voltage = E<sub>FSR</sub> / 2<sup>M</sup> = 3.3V / 4096 &asymp; <strong>0.806 mV</strong>. The resolution is determined by 2 raised to the power of the number of bits, not by the number of bits itself. This is why each additional bit of resolution <em>doubles</em> the number of quantization levels, providing increasingly fine voltage discrimination.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 5: PWM & DAC
+           ============================================================ -->
+      <h2 id="pwm-and-dac">Pulse-Width Modulation and Digital-to-Analog Conversion</h2>
+
+      <p class="lead">
+        While ADCs convert analog signals to digital, the reverse conversion is equally important. <span class="key-term" data-note-id="note-pwm">Pulse-Width Modulation</span> (PWM) and <strong>Digital-to-Analog Converters</strong> (DACs) allow digital systems to produce analog-like outputs &mdash; controlling motor speed, dimming LEDs, generating audio, and driving a wide range of actuators.
+      </p>
+<aside class="margin-note" id="note-pwm">A technique where a digital signal&rsquo;s duty cycle (ratio of ON time to total period) encodes an analog value. A 50% duty cycle represents &ldquo;half power&rdquo;; 100% is full power.</aside>
+
+      <p>
+        PWM is a digital signal technique where the <strong>duty cycle</strong> &mdash; the ratio of ON time to total period &mdash; encodes information. A PWM signal with a 75% duty cycle is HIGH for 75% of each period and LOW for 25%. By varying the duty cycle, a purely digital output can control the average power delivered to a load. This is how microcontrollers dim LEDs, control motor speed, and generate analog-like voltages without a dedicated DAC chip. Some sensors also output PWM signals &mdash; ultrasonic distance sensors, for example, encode the measured distance as a pulse width that the microcontroller can time.
+      </p>
+
+      <p>
+        Why would a sensor use PWM output rather than a simple analog voltage? The reasons are compelling. PWM signals are naturally <strong>timing-based</strong>, making them a natural fit for sensors that measure time-of-flight (like ultrasonic rangers). They provide excellent <strong>noise immunity</strong> because the signal is always either fully HIGH or fully LOW &mdash; analog noise that might corrupt a 2.3V signal is irrelevant when the signal is either 0V or 3.3V. PWM is <strong>power-efficient</strong> (no voltage regulators or precision references needed). It offers <strong>high dynamic range</strong> with simple hardware. And it <strong>works well over long wires</strong>, where analog signals would suffer from voltage drops and interference. For IoT sensors deployed in industrial environments with significant electrical noise, PWM output can be far more reliable than analog.
+      </p>
+
+      <p>
+        Converting between PWM and analog is straightforward in both directions. A PWM signal can be converted to a true analog voltage by passing it through a <strong>low-pass filter</strong> (typically an RC circuit), which averages the rapid switching into a smooth DC voltage proportional to the duty cycle. Conversely, an <strong>analog-to-PWM converter</strong> can encode an analog voltage as a duty cycle. The classic <strong>555 timer</strong> IC can generate hardware PWM signals without any microprocessor involvement &mdash; a technique still used in power electronics, motor control, and simple timing circuits nearly fifty years after the chip&rsquo;s introduction.
+      </p>
+
+      <p>
+        A dedicated <strong>DAC</strong> (Digital-to-Analog Converter) performs the inverse of an ADC: it takes a digital number and produces a corresponding analog voltage. DACs are used for driving actuators that require precise voltage levels, generating audio signals, creating reference voltages for ADCs, and producing control signals for analog circuits. Common DAC architectures include the resistor ladder and the R-2R network, which use clever arrangements of resistors to produce output voltages proportional to the digital input. The classic <strong>555 timer</strong> IC can also generate PWM signals in hardware, without any microprocessor &mdash; a technique that has been used in electronic circuits since the chip&rsquo;s introduction in 1972.
+      </p>
+
+      <!-- ============================================================
+           Section 6: Analog Circuits & the Op-Amp
+           ============================================================ -->
+      <h2 id="analog-circuits">Analog Circuits and the Operational Amplifier</h2>
+
+      <p class="lead">
+        Before a sensor&rsquo;s signal reaches the ADC, it typically needs to be <strong>conditioned</strong> &mdash; amplified, filtered, offset, or otherwise transformed to match the ADC&rsquo;s input range and to reject noise. This signal conditioning is the domain of analog circuits, and the single most important building block in analog circuit design is the <span class="key-term" data-note-id="note-opamp">operational amplifier</span> (op-amp).
+      </p>
+<aside class="margin-note" id="note-opamp">A high-gain differential amplifier IC that can perform virtually any continuous mathematical operation on analog signals using external feedback components. The name comes from its original use in analog computers for mathematical &ldquo;operations.&rdquo;</aside>
+
+      <p>
+        Analog circuits are built from two categories of components. <strong>Linear components</strong> &mdash; resistors (V = IR), capacitors (I = C &middot; dV/dt), and inductors (V = L &middot; dI/dt) &mdash; obey linear equations and can be analyzed using well-established mathematical techniques including differential equations and Laplace transforms. <strong>Non-linear components</strong> &mdash; diodes and transistors &mdash; enable switching, rectification, and amplification. From these basic elements, engineers construct functional circuit blocks: comparators, amplifiers, voltage regulators, oscillators, filters, sample-and-hold circuits, analog switches, current mirrors, and phase-locked loops (PLLs).
+      </p>
+
+      <p>
+        The <strong>operational amplifier</strong> is a high-gain differential amplifier: it amplifies the voltage difference between its two inputs (V<sup>+</sup> and V<sup>&minus;</sup>) with a gain so high (ideally infinite) that the two inputs are effectively at the same voltage when feedback is applied &mdash; a condition called the <strong>virtual short</strong>. This property makes op-amp circuit analysis remarkably straightforward. The basic equation is V<sub>out</sub> = A(V<sup>+</sup> &minus; V<sup>&minus;</sup>), where A is the open-loop gain. With appropriate feedback networks, a single op-amp can perform addition, subtraction, integration, differentiation, logarithmic and exponential transformation, and filtering. Remarkably, one or more op-amps can compute <em>virtually any continuous mathematical function</em> &mdash; they are, in essence, an analog computer.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createPinoutDiagram(
+            'LM741 Op-Amp',
+            [
+              { pin: 1, label: 'Offset Null', side: 'left' },
+              { pin: 2, label: 'Inverting (-)', side: 'left' },
+              { pin: 3, label: 'Non-Inverting (+)', side: 'left' },
+              { pin: 4, label: 'V\u2013 (Neg Supply)', side: 'left' },
+              { pin: 5, label: 'Offset Null', side: 'right' },
+              { pin: 6, label: 'Output', side: 'right' },
+              { pin: 7, label: 'V+ (Pos Supply)', side: 'right' },
+              { pin: 8, label: 'NC', side: 'right' }
+            ],
+            { title: 'LM741 Op-Amp Pinout (8-Pin DIP)', package: 'DIP-8' }
+          );
+        </script>
+        <figcaption>Figure 11.5 &mdash; The LM741 op-amp pinout. This classic IC, introduced by Fairchild Semiconductor, has been a cornerstone of analog electronics for over five decades.</figcaption>
+      </div>
+
+      <p>
+        The most common op-amp configurations used in sensor signal conditioning include: the <strong>voltage follower</strong> (unity-gain buffer for impedance isolation), the <strong>non-inverting amplifier</strong> (gain = 1 + R<sub>f</sub>/R<sub>in</sub>), the <strong>inverting amplifier</strong> (gain = &minus;R<sub>f</sub>/R<sub>in</sub>), the <strong>summing amplifier</strong> (adds multiple input voltages), the <strong>differential amplifier</strong> (outputs the difference between two inputs), the <strong>integrator</strong> (output proportional to the integral of the input, using a capacitor in the feedback path), and the <strong>differentiator</strong> (output proportional to the derivative). For sensor applications, the non-inverting amplifier and the differential amplifier are perhaps the most important: the former amplifies a sensor&rsquo;s weak output signal, while the latter rejects common-mode noise that affects both inputs equally.
+      </p>
+
+      <p>
+        Op-amps can also build <strong>active filters</strong>. A <strong>low-pass filter</strong> passes frequencies below a cutoff and attenuates higher frequencies &mdash; useful for removing high-frequency noise from a slowly varying temperature signal. A <strong>high-pass filter</strong> does the reverse, passing high frequencies and blocking DC offsets &mdash; useful for extracting the AC component of an ECG signal. A <strong>band-pass filter</strong> passes only a specific frequency range, which is essential for isolating the frequency band of interest in vibration analysis or audio processing. By choosing the right combination of resistors and capacitors in the feedback network, a single op-amp can implement any of these filter types.
+      </p>
+
+      <p>
+        More exotic configurations enable mathematical operations that are essential for advanced signal processing. A <strong>logarithmic amplifier</strong> (using a diode in the feedback path) produces an output proportional to the logarithm of the input voltage, compressing a wide dynamic range into a manageable signal. An <strong>exponential amplifier</strong> (diode at the input) does the reverse. By cascading a log amplifier, a summing amplifier, and an antilog amplifier, you can even build an analog <strong>multiplier</strong> &mdash; since log(A) + log(B) = log(A&times;B), and then antilog recovers A&times;B. These techniques, while largely superseded by digital signal processing, remain important in high-speed applications where digital processing would introduce unacceptable latency.
+      </p>
+
+      <div class="info-box">
+        <h4>Famous Analog ICs</h4>
+        <p>The &ldquo;LM&rdquo; prefix, standing for &ldquo;linear monolithic,&rdquo; originated at National Semiconductor (founded 1959, acquired by Texas Instruments in 2011). These ICs remain industry standards decades after their introduction:</p>
+        <ul>
+          <li><strong>LM741</strong> &mdash; The classic general-purpose op-amp</li>
+          <li><strong>LM358 / LM324</strong> &mdash; Dual and quad op-amps for multi-channel applications</li>
+          <li><strong>LM393 / LM339</strong> &mdash; Dual and quad voltage comparators</li>
+          <li><strong>LM555</strong> &mdash; The ubiquitous timer IC (oscillators, PWM, delays)</li>
+          <li><strong>LM7805 / LM317</strong> &mdash; Fixed and adjustable voltage regulators</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 7: Board-Level Hardware Design
+           ============================================================ -->
+      <h2 id="board-level-design">Board-Level Hardware Design</h2>
+
+      <p class="lead">
+        Designing an IoT device is not just about choosing the right sensor and writing the right code &mdash; it requires turning an electronic circuit into a physical product that can be manufactured and deployed. <strong>Board-level electronics hardware design</strong> follows a well-established process that takes a concept from block diagram to tested prototype. Understanding this process is valuable even if you never design a PCB yourself, because it informs how you think about the constraints and capabilities of the hardware you work with.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: '1. System Design' },
+            { label: '2. Schematic' },
+            { label: '3. Netlist' },
+            { label: '4. Breadboard' },
+            { label: '5. SPICE Sim' },
+            { label: '6. PCB Layout' },
+            { label: '7. Gerber Files' },
+            { label: '8. PCB Print' },
+            { label: '9. Assembly' },
+            { label: '10. Lab Test' }
+          ], { title: 'Board-Level Design Process (10 Steps)', boxWidth: 110, arrowLen: 20 });
+        </script>
+        <figcaption>Figure 11.6 &mdash; The ten-step board-level hardware design process, from initial system-level block diagram through schematic capture, simulation, PCB layout, manufacturing, and final lab testing.</figcaption>
+      </div>
+
+      <p>
+        The process begins with <strong>system design</strong> at the block level &mdash; identifying the major functional blocks (sensor interface, signal conditioning, ADC, microprocessor, wireless radio, power supply) and their interconnections. Next comes <strong>schematic design</strong>, where each block is detailed with specific components, pin connections, and values. The schematic is then converted to a <strong>netlist</strong> &mdash; a machine-readable description of every connection in the circuit.
+      </p>
+
+      <p>
+        Before committing to a printed circuit board, designers typically build a prototype on a <strong>breadboard</strong> &mdash; a solderless prototyping platform where components and wires can be inserted and rearranged freely. Breadboarding allows quick verification that the circuit functions as expected and catches obvious wiring errors. In parallel, <strong>SPICE simulation</strong> (Simulation Program with Integrated Circuit Emphasis, originally developed at UC Berkeley) models the circuit&rsquo;s behavior mathematically, testing performance across temperature ranges, component tolerances, and edge cases that would be difficult to reproduce physically.
+      </p>
+
+      <p>
+        Once the design is validated, <strong>PCB layout</strong> arranges the components and copper traces on a physical board. This step involves numerous considerations: keeping analog and digital signals separated to minimize interference, ensuring proper grounding, managing thermal dissipation from power components, and meeting manufacturability constraints (minimum trace width, minimum clearance between traces). The layout is exported as <strong>Gerber files</strong> &mdash; the standard format that PCB fabrication houses use to produce the physical boards. After <strong>PCB printing</strong> (fabrication), which typically takes 1&ndash;2 weeks for prototypes, components are <strong>assembled</strong> onto the board &mdash; either by hand soldering for prototypes or by automated pick-and-place machines for production volumes. Finally, the completed board undergoes <strong>lab testing</strong> with oscilloscopes, multimeters, logic analyzers, and spectrum analyzers to verify that it meets all electrical and functional specifications.
+      </p>
+
+      <p>
+        Throughout this process, <strong>EDA</strong> (Electronic Design Automation) tools provide essential support. <strong>KiCad</strong> (free, open-source) and <strong>Altium Designer</strong> (commercial, industry-standard) handle schematic capture, PCB layout, and design rule checking. <strong>LTspice</strong> provides SPICE simulation. For students and hobbyists, KiCad combined with affordable PCB fabrication services (which can produce custom boards for under $10) has dramatically lowered the barrier to designing custom IoT hardware.
+      </p>
+
+      <!-- ============================================================
+           Section 8: Actuators
+           ============================================================ -->
+      <h2 id="actuators">Actuators: Acting on the Physical World</h2>
+
+      <p class="lead">
+        If sensors are the eyes and ears of IoT, actuators are the hands. An <span class="key-term" data-note-id="note-actuator">actuator</span> receives a digital signal and converts it into physical action &mdash; moving, heating, cooling, opening, closing, or otherwise changing something in the environment. Many actuators are <strong>transducers</strong>: they convert energy from one form to another, typically from electrical energy to mechanical motion.
+      </p>
+<aside class="margin-note" id="note-actuator">A device that converts an electrical signal into physical action. Motors, solenoids, speakers, heaters, and displays are all actuators. They close the loop in IoT systems, enabling devices to act on the intelligence derived from sensor data.</aside>
+
+      <p>
+        The most common actuators in IoT systems are <strong>motors</strong>, which come in several varieties. <strong>DC motors</strong> (both brushed and brushless) provide continuous rotation and are controlled by varying the supply voltage or PWM duty cycle. A motor driver IC (such as the L298N H-bridge) is typically required between the microcontroller and the motor, because microcontroller GPIO pins cannot supply enough current to drive a motor directly. The H-bridge allows current to flow in either direction through the motor, enabling both forward and reverse rotation. <strong>Stepper motors</strong> rotate in precise increments (steps), making them ideal for applications requiring exact positioning, like 3D printers and CNC machines. A typical stepper motor might have 200 steps per revolution, giving 1.8&deg; resolution per step. <strong>Servo motors</strong> incorporate a feedback loop (typically a potentiometer measuring the shaft angle) that allows precise angular positioning &mdash; rotating to a commanded angle and holding it there. Servos are controlled by PWM signals where the pulse width (typically 1&ndash;2 ms within a 20 ms period) determines the target angle.
+      </p>
+
+      <p>
+        Beyond motors, <strong>ultrasound actuators</strong> use piezoelectric materials to generate ultrasonic vibrations. These actuators have diverse applications: ultrasonic cleaning uses high-frequency vibrations to dislodge contaminants from surfaces, ultrasonic welding joins plastics and metals without adhesives, and medical ultrasound imaging uses focused ultrasonic beams for non-invasive diagnostics. In IoT, ultrasonic transducers often serve a dual role &mdash; as both sensors (measuring distance by timing the echo of an ultrasonic pulse) and actuators (generating the pulse in the first place). Other actuator types include relays (electrically controlled switches), solenoids (linear electromagnetic actuators), heaters, displays, and speakers &mdash; each converting an electrical signal into a different form of physical action.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createMatrixDiagram(
+            ['DC Motor', 'Stepper', 'Servo', 'Ultrasound'],
+            ['Motion Type', 'Precision', 'Use Case'],
+            [
+              ['Continuous rotation', 'Low (speed control)', 'Fans, wheels, pumps'],
+              ['Discrete steps', 'High (exact position)', '3D printers, CNC'],
+              ['Angular position', 'High (angle control)', 'Robotics, gimbal'],
+              ['Vibration / pulse', 'High (frequency)', 'Cleaning, imaging, ranging']
+            ],
+            { title: 'Motor & Actuator Types', cellWidth: 130, labelWidth: 100 }
+          );
+        </script>
+        <figcaption>Figure 11.7 &mdash; Common motor and actuator types used in IoT systems, comparing their motion characteristics, precision, and typical applications.</figcaption>
+      </div>
+
+      <!-- ============================================================
+           Section 9: The Complete Picture
+           ============================================================ -->
+      <h2 id="the-complete-picture">The Complete Picture</h2>
+
+      <p class="lead">
+        In this chapter, we have traced the full path that information takes in an IoT device &mdash; from the physical world, through sensors and analog signal conditioning, across the analog-digital boundary via ADCs, into the digital domain where software processes and makes decisions, and back out through DACs and actuators to affect the physical world. This loop &mdash; <strong>sense, process, act</strong> &mdash; is the fundamental pattern of all IoT systems, whether the device is a simple thermostat or a sophisticated autonomous robot.
+      </p>
+
+      <p>
+        We have seen how light-dependent resistors and thermistors convert physical phenomena into resistance changes, how MEMS accelerometers and ECG electrodes capture motion and cardiac activity, and how the op-amp &mdash; that workhorse of analog electronics &mdash; conditions these signals for digital conversion. We have examined the tradeoffs inherent in ADC design &mdash; resolution versus speed, Flash versus Counter architectures &mdash; and the ten-step process by which an electronic design becomes a physical circuit board. And we have surveyed the actuators that close the loop, converting digital commands back into physical action.
+      </p>
+
+      <p>
+        Understanding these fundamentals puts the rest of this book in perspective. The network protocols we studied in earlier chapters carry digitized sensor data from device to cloud. The signal processing and machine learning techniques in subsequent chapters extract meaning from that data. And the distributed computing architectures we will explore later determine where and how all of this processing occurs. But at the foundation of everything is the sensor-ADC-processor-DAC-actuator pipeline we have studied here &mdash; the physical substrate upon which the entire Internet of Things is built.
+      </p>
+
+      <p>
+        The distinction between <strong>analog and digital signals</strong> runs through everything we have discussed. A thermistor&rsquo;s resistance varies continuously &mdash; it can take any value within its range. The voltage at a voltage divider midpoint is similarly continuous. These are analog signals: smooth, infinitely variable, and described by the mathematics of calculus. But the moment an ADC quantizes that voltage into a binary number, we enter the digital domain: discrete values, finite precision, and the mathematics of logic and arithmetic. Every IoT sensor system straddles this boundary, and much of the engineering challenge lies in managing the conversion faithfully &mdash; amplifying weak signals before quantization, filtering noise that would corrupt the measurement, and choosing ADC parameters (resolution, sampling rate) that capture the essential information without wasting resources on unnecessary precision.
+      </p>
+
+      <p>
+        In a complete <strong>sensor-to-cloud pipeline</strong>, the journey of a single sensor reading unfolds as follows. A physical phenomenon (say, a temperature change) alters a sensor&rsquo;s electrical property. An analog signal conditioning circuit amplifies and filters the resulting voltage. An ADC digitizes it into a number that the microcontroller can store in memory. Software on the microcontroller may perform initial processing &mdash; averaging, thresholding, or even on-device ML inference. The processed data is then transmitted over a wireless protocol (Wi-Fi, BLE, LoRa, or MQTT over TCP/IP) to a gateway or directly to a cloud server, where it is stored, analyzed, visualized, and potentially used to trigger an action that flows back down to an actuator on the device. This end-to-end pipeline, from physical phenomenon to cloud analytics to physical action, is the essence of what makes the Internet of Things transformative.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Python &mdash; Sensor-to-Cloud via MQTT</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>import grovepi
+import paho.mqtt.client as mqtt
+import json, time
+
+# Sensor ports
+LIGHT_PORT = 0
+TEMP_PORT = 1
+
+# MQTT broker configuration
+BROKER = "test.mosquitto.org"
+TOPIC = "iot-book/sensors/room-42"
+
+# Connect to MQTT broker
+client = mqtt.Client()
+client.connect(BROKER, 1883, 60)
+client.loop_start()
+
+print(f"Publishing sensor data to {BROKER} on topic '{TOPIC}'")
+
+try:
+    while True:
+        # Read sensors
+        light = grovepi.analogRead(LIGHT_PORT)
+        temp_raw = grovepi.analogRead(TEMP_PORT)
+
+        # Convert to physical units
+        resistance = (1023.0 - temp_raw) * 10000.0 / temp_raw
+        temp_c = 1.0 / (1.0/298.15 + 1.0/3975.0 * (
+            __import__('math').log(resistance / 10000.0)
+        )) - 273.15
+
+        # Build JSON payload
+        payload = json.dumps({
+            "sensor_id": "room-42",
+            "temperature_c": round(temp_c, 1),
+            "light_raw": light,
+            "timestamp": int(time.time())
+        })
+
+        # Publish to MQTT broker
+        client.publish(TOPIC, payload)
+        print(f"Published: {payload}")
+        time.sleep(5)
+except KeyboardInterrupt:
+    client.loop_stop()
+    client.disconnect()
+    print("\nDisconnected.")</code></pre>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Terminal &mdash; Sensor-to-Cloud Output</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">pi@raspberrypi:~ $ </span><span class="command">python3 sensor_mqtt.py</span></div>
+          <div class="output">Publishing sensor data to test.mosquitto.org on topic 'iot-book/sensors/room-42'</div>
+          <div class="output">Published: {"sensor_id": "room-42", "temperature_c": 23.4, "light_raw": 512, "timestamp": 1700000000}</div>
+          <div class="output">Published: {"sensor_id": "room-42", "temperature_c": 23.5, "light_raw": 498, "timestamp": 1700000005}</div>
+          <div class="output">Published: {"sensor_id": "room-42", "temperature_c": 23.6, "light_raw": 523, "timestamp": 1700000010}</div>
+          <div class="output"><span class="highlight">The full pipeline: sensor → ADC → processing → MQTT → cloud</span></div>
+        </div>
+      </div>
+
+      <p>
+        This example brings together concepts from multiple chapters: the GrovePi analog sensors and ADC conversion from this chapter, the MQTT publish-subscribe pattern from Chapter 7, and the network transport from Chapters 4&ndash;5. The sensor reads an analog voltage, the ADC on the GrovePi board converts it to a 10-bit digital value, the Python code converts that to physical units and packages it as JSON, and the MQTT client publishes it to a broker that any authorized subscriber can receive. This is the sensor-to-cloud pipeline in its simplest, most practical form.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Further Reading</div>
+        <p>
+          For a comprehensive treatment of analog and digital electronics &mdash; from basic components through complete system design &mdash; <em>The Art of Electronics</em> by Paul Horowitz and Winfield Hill is the definitive reference. Now in its third edition, it covers everything from resistor networks and op-amp circuits to digital logic and microprocessor interfacing, with a practical, engineer&rsquo;s perspective that has made it a classic for over four decades.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">Why does an op-amp in a signal conditioning circuit typically precede the ADC in an IoT sensor system?</p>
+        <ul class="quiz-options">
+          <li>Op-amps convert analog signals to digital</li>
+          <li data-correct>Op-amps amplify weak sensor signals and adjust the voltage range to match the ADC&rsquo;s full-scale input, maximizing measurement accuracy</li>
+          <li>Op-amps provide wireless connectivity for the sensor</li>
+          <li>Op-amps reduce the sensor&rsquo;s power consumption</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">A sensor&rsquo;s raw output is often a weak signal (millivolts) that uses only a small fraction of the ADC&rsquo;s input range. An op-amp circuit <strong>amplifies</strong> the signal and <strong>offsets</strong> it to use the full ADC range, ensuring that the ADC&rsquo;s quantization levels are used efficiently. Without this signal conditioning, the effective resolution would be much lower than the ADC&rsquo;s nominal bit depth.</p>
+        </div>
+      </details>
+
+      <!-- Chapter Navigation -->
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Identify the right sensor type for measuring temperature, light, distance, and humidity</li>
+          <li>Calculate the voltage resolution of an ADC given its bit depth and reference voltage</li>
+          <li>Write Python code to read sensor values through the GrovePi interface</li>
+          <li>Choose the appropriate actuator (servo, relay, motor) for a given IoT control task</li>
+          <li>Trace data flow from physical phenomenon through sensor, ADC, processing, and actuation</li>
+        </ul>
+      </div>
+
+      <nav class="chapter-nav">
+        <a href="ch10-wifi-cellular.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous Chapter</span>
+          <span class="chapter-nav-title">WiFi &amp; Cellular Networks</span>
+        </a>
+        <a href="ch12-embedded-hardware.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">Embedded Hardware &amp; Concurrency</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

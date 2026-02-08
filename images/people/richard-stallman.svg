@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150" width="120" height="150">
+  <defs>
+    <linearGradient id="bg-rs" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F8F5F0"/>
+      <stop offset="100%" stop-color="#EDE8E0"/>
+    </linearGradient>
+    <clipPath id="frame-rs">
+      <rect x="4" y="4" width="112" height="142" rx="3"/>
+    </clipPath>
+  </defs>
+
+  <!-- Outer border -->
+  <rect width="120" height="150" rx="4" fill="#C8B8A0"/>
+
+  <!-- Inner background -->
+  <rect x="2" y="2" width="116" height="146" rx="3" fill="url(#bg-rs)"/>
+
+  <!-- Subtle inner rule -->
+  <rect x="6" y="6" width="108" height="138" rx="2" fill="none" stroke="#D4C9B8" stroke-width="0.5"/>
+
+  <!-- Shoulder area -->
+  <ellipse cx="60" cy="148" rx="44" ry="36" fill="#1A1A2E" clip-path="url(#frame-rs)"/>
+
+  <!-- Neck -->
+  <rect x="49" y="92" width="22" height="24" rx="4" fill="#1A1A2E"/>
+
+  <!-- Head -->
+  <ellipse cx="60" cy="72" rx="22" ry="26" fill="#1A1A2E"/>
+
+  <!-- Subtle ear left -->
+  <ellipse cx="37" cy="74" rx="4" ry="6" fill="#1A1A2E"/>
+
+  <!-- Subtle ear right -->
+  <ellipse cx="83" cy="74" rx="4" ry="6" fill="#1A1A2E"/>
+
+  <!-- Initials watermark -->
+  <text x="60" y="80" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="16" font-weight="400" letter-spacing="2" fill="#2E2E42" opacity="0.35">RS</text>
+
+  <!-- Bottom name rule -->
+  <line x1="30" y1="140" x2="90" y2="140" stroke="#C8B8A0" stroke-width="0.5"/>
+</svg>

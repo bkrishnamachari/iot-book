@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 2: Your Linux Toolkit - The Internet of Things</title>
+  <meta name="description" content="Learn the Linux command line, file system, processes, SSH, Vim, and Git -- the essential toolkit for IoT development.">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#why-linux-matters">Why Linux Matters</a></li>
+        <li><a href="#architecture-and-distributions">Architecture &amp; Distributions</a></li>
+        <li><a href="#connecting-remotely-with-ssh">Connecting Remotely with SSH</a></li>
+        <li><a href="#essential-linux-commands">Essential Linux Commands</a></li>
+        <li><a href="#piping-and-redirection">Piping &amp; Redirection</a></li>
+        <li><a href="#file-permissions">File Permissions &amp; Access Control</a></li>
+        <li><a href="#text-editing-with-vim">Text Editing with Vi/Vim</a></li>
+        <li><a href="#files-processes-and-the-kernel">Files, Processes &amp; the Kernel</a></li>
+        <li><a href="#version-control-with-git">Version Control with Git</a></li>
+      </ul>
+    </aside>
+
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 2</span>
+        <h1>Your Linux Toolkit</h1>
+        <p class="chapter-subtitle">The operating system that runs most of the Internet, and your gateway to working with IoT devices.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 2&ndash;3</span>
+          <span>~25 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Basic computer literacy. No prior Linux experience required.</em></p>
+        <ul>
+          <li>Navigate the Linux file system and manage files from the command line</li>
+          <li>Connect to remote devices using SSH</li>
+          <li>Compose powerful data pipelines using pipes and redirection</li>
+          <li>Understand and modify file permissions using octal and symbolic notation</li>
+          <li>Edit files with Vi/Vim on headless systems</li>
+          <li>Use Git for version control and collaborative development</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           Section 1: Why Linux Matters
+           ============================================================ -->
+      <h2 id="why-linux-matters">Why Linux Matters</h2>
+
+      <p class="lead">
+        If you have ever sent a text message, searched the web, or streamed a video, you have almost
+        certainly relied on Linux without knowing it. This open-source operating system quietly runs the
+        vast majority of the infrastructure that powers modern life, and understanding it is not optional
+        for anyone who wants to build connected systems.
+      </p>
+
+      <p>
+        The numbers are striking. As of recent industry surveys, Linux powers roughly 83.5% of the
+        world's web servers. Every time you load a webpage, there is an overwhelming probability that a
+        Linux machine served it to you. The dominance does not stop at web servers: Linux is the
+        operating system of choice for the world's supercomputers, running on all of the top 500 most
+        powerful machines on the planet. And if you carry an Android phone in your pocket, you are
+        carrying a Linux kernel with you everywhere you go&mdash;Android, which serves over 2.3 billion
+        users worldwide, is built on top of the Linux kernel.
+      </p>
+
+      <p>
+        Much of the modern web runs on what is known as the
+        <span class="key-term" data-note-id="note-lamp-stack">LAMP stack</span>:
+        <strong>L</strong>inux as the operating system, <strong>A</strong>pache as the web server,
+        <strong>M</strong>ySQL as the database, and <strong>P</strong>HP, <strong>P</strong>ython, or
+        <strong>P</strong>erl as the programming language. This combination has been the backbone of
+        web services for decades, and while newer components have entered the picture, the fundamental
+        pattern&mdash;Linux at the base&mdash;remains unchanged.
+      </p>
+      <aside class="margin-note" id="note-lamp-stack">Linux, Apache, MySQL, and PHP/Python/Perl &mdash; the foundational software stack behind many websites and web applications.</aside>
+
+      <p>
+        Several forces are accelerating Linux's growth even further. Cloud spending continues to climb
+        year over year, and the majority of cloud instances run Linux. Large technology companies&mdash;Google,
+        Amazon, Facebook, Microsoft itself&mdash;have embraced Linux as their server operating system of
+        choice. The explosion of the Internet of Things has created billions of new devices, most of
+        which run embedded Linux. Security-conscious organizations prefer Linux for its transparency:
+        because the source code is open, vulnerabilities can be found and patched by a global community
+        of developers. And cost sensitivity drives adoption too&mdash;Linux is free, which matters enormously
+        when you are deploying thousands of devices.
+      </p>
+
+      <p>
+        The scale of the community behind Linux is remarkable. Between 2005 and 2016, more than 14,000
+        individual developers from over 1,300 companies contributed code to the Linux kernel. This is
+        not a hobby project maintained by a handful of enthusiasts; it is one of the largest collaborative
+        engineering efforts in human history. For an IoT engineer, fluency with Linux is as fundamental
+        as knowing how to use a multimeter is for an electrical engineer. It is the substrate on which
+        your systems will run.
+      </p>
+
+      <!-- ============================================================
+           Section 2: Architecture & Distributions
+           ============================================================ -->
+      <h2 id="architecture-and-distributions">Linux Architecture &amp; Distributions</h2>
+
+      <p class="lead">
+        To use Linux effectively, it helps to understand what it actually is&mdash;and what it is not.
+        When people say "Linux," they usually mean an entire operating system, but technically the name
+        refers only to the kernel, the core piece of software that manages hardware access and provides
+        fundamental services to every program running on the machine.
+      </p>
+
+      <p>
+        The <span class="key-term" data-note-id="note-kernel">kernel</span>
+        is the bridge between your software and your hardware. When a program needs to read a file from
+        disk, send data over the network, or allocate memory, it cannot do so directly. Instead, it makes
+        a <span class="key-term" data-note-id="note-system-call">system call</span>&mdash;a
+        formal request to the kernel. The kernel then performs the operation on behalf of the program,
+        ensuring that multiple programs can share hardware safely without stepping on each other. Common
+        system calls include <code>read</code> and <code>write</code> for file I/O, <code>open</code> and
+        <code>close</code> for managing file descriptors, <code>fork</code> for creating new processes,
+        and <code>kill</code> for sending signals to processes. We will revisit system calls in more
+        detail later in this chapter.
+      </p>
+      <aside class="margin-note" id="note-kernel">The core of an operating system that manages hardware resources and provides services to applications through system calls.</aside>
+      <aside class="margin-note" id="note-system-call">A programmatic request from an application to the operating system kernel for a low-level service, such as reading a file or creating a new process.</aside>
+
+      <p>
+        Sitting above the kernel is the <span class="key-term" data-note-id="note-shell">shell</span>,
+        which is the command-line interpreter you interact with when you open a terminal. The shell reads
+        the commands you type, interprets them, and asks the kernel to carry them out. The most common
+        shell on Linux systems is <strong>bash</strong> (the Bourne Again Shell), though others like
+        <code>zsh</code>, <code>fish</code>, and <code>sh</code> exist. When you type <code>ls</code>
+        to list files or <code>cd</code> to change directories, the shell is parsing your input,
+        locating the appropriate program, and executing it for you.
+      </p>
+      <aside class="margin-note" id="note-shell">A command-line interpreter that accepts text commands from the user and translates them into actions the operating system can execute.</aside>
+
+      <p>
+        A Linux <span class="key-term" data-note-id="note-distribution">distribution</span>
+        (or "distro") takes the kernel, adds a package manager, system utilities, and often a graphical
+        desktop environment, and bundles it all into an installable operating system. Ubuntu is perhaps
+        the most popular distribution for beginners and servers alike; it is what you will typically find
+        on cloud instances and Raspberry Pi devices. Debian, Ubuntu's parent distribution, is known for
+        its stability. Fedora tends to include newer software and serves as a testing ground for Red Hat
+        Enterprise Linux. Arch Linux caters to users who want to build their system from the ground up,
+        choosing every component themselves. For this course, we will primarily use Ubuntu and Raspbian
+        (a Debian derivative designed for the Raspberry Pi), but the commands you learn will transfer
+        cleanly across virtually every distribution.
+      </p>
+      <aside class="margin-note" id="note-distribution">A complete operating system built around the Linux kernel, bundled with package managers, system utilities, desktop environments, and other software.</aside>
+
+      <!-- ============================================================
+           Section 3: Connecting Remotely with SSH
+           ============================================================ -->
+      <h2 id="connecting-remotely-with-ssh">Connecting Remotely with SSH</h2>
+
+      <p class="lead">
+        In the world of IoT, the devices you work with are rarely sitting on your desk with a monitor
+        attached. A Raspberry Pi might be mounted on a wall monitoring temperature, or tucked inside a
+        robot navigating a hallway. To interact with these devices, you need a way to connect to them
+        remotely&mdash;and that is where SSH comes in.
+      </p>
+
+      <p>
+        <span class="key-term" data-note-id="note-ssh">SSH</span>
+        stands for <strong>Secure Shell</strong>, and it is an encrypted protocol that lets you log in
+        to a remote machine and interact with it as though you were sitting in front of it. The key word
+        is <em>encrypted</em>: unlike older protocols such as Telnet, SSH ensures that your username,
+        password, and every command you type travel across the network in an encrypted form that
+        eavesdroppers cannot read.
+      </p>
+      <aside class="margin-note" id="note-ssh">Secure Shell &mdash; an encrypted network protocol that provides a secure channel for remote login and command execution over an unsecured network.</aside>
+
+      <p>
+        Using SSH is straightforward. You open a terminal on your local machine and type a command in
+        the form <code>ssh username@server</code>. For instance, to connect to a Raspberry Pi on the
+        campus network, you might type:
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Bash</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code>ssh pi@rpi-ttrojan
+ssh pi@10.102.231.120</code></pre>
+      </div>
+
+      <p>
+        The first form uses a hostname (<code>rpi-ttrojan</code>), which the network's DNS will resolve
+        to an IP address. The second form uses the IP address directly. Either works. After connecting,
+        you will be prompted for a password (or authenticated via an SSH key if you have set one up),
+        and then you are in&mdash;a command-line session on the remote device. There is no graphical
+        interface, no mouse, no desktop. Just a terminal prompt, blinking and waiting for your instructions.
+      </p>
+
+      <p>
+        This is exactly how you will work with IoT devices throughout this course. You will write code
+        on your laptop, push it to GitHub, pull it down onto your Raspberry Pi over SSH, and run it
+        there. Getting comfortable with a text-only, command-line workflow is not just useful&mdash;it
+        is essential. The rest of this chapter will make sure you are ready.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Why no GUI?</div>
+        <p>
+          Most IoT devices run "headless"&mdash;without a monitor, keyboard, or graphical desktop. This
+          saves power, memory, and cost. SSH gives you full control over the device without any of that
+          overhead. Learning to be productive at the command line is one of the most important skills
+          you will develop in this course.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 4: Essential Linux Commands
+           ============================================================ -->
+      <h2 id="essential-linux-commands">Essential Linux Commands</h2>
+
+      <p class="lead">
+        The Linux command line may look austere at first&mdash;a blank screen with a blinking cursor&mdash;but
+        it is one of the most powerful interfaces ever designed. Each command is a small, sharp tool that
+        does one thing well, and by combining them, you can accomplish tasks that would take dozens of
+        clicks in a graphical interface.
+      </p>
+
+      <h3>Navigating the File System</h3>
+
+      <p>
+        Everything in Linux lives in a hierarchical file tree that starts at the root directory,
+        written as <code>/</code>. When you first open a terminal, you land in your
+        <strong>home directory</strong>, typically <code>/home/yourusername</code>. To find out exactly
+        where you are at any moment, use <code>pwd</code> (print working directory). To see what files
+        and folders exist in your current location, use <code>ls</code>. Adding the <code>-la</code>
+        flag to <code>ls</code> shows a detailed listing including hidden files, permissions, file sizes,
+        and modification dates. To move into a different directory, use <code>cd</code> (change directory),
+        and to create a new directory, use <code>mkdir</code>. The shorthand <code>cd ..</code> moves
+        you up one level, <code>cd ~</code> takes you home, and <code>cd -</code> returns you to the
+        previous directory you were in.
+      </p>
+
+      <!-- Filesystem hierarchy diagram -->
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createTreeDiagram({
+            label: '/',
+            color: 'var(--accent-cardinal)',
+            children: [
+              { label: '/home', color: 'var(--accent-teal)', children: [
+                { label: '/home/pi', color: '#059669' }
+              ]},
+              { label: '/etc', color: 'var(--accent-teal)' },
+              { label: '/dev', color: 'var(--accent-teal)' },
+              { label: '/usr', color: 'var(--accent-teal)', children: [
+                { label: '/usr/bin', color: '#059669' },
+                { label: '/usr/lib', color: '#059669' }
+              ]},
+              { label: '/var', color: 'var(--accent-teal)' },
+              { label: '/tmp', color: 'var(--accent-teal)' }
+            ]
+          }, { title: 'Linux Filesystem Hierarchy', nodeWidth: 100 });
+        </script>
+        <figcaption>Figure 2.1 — The Linux filesystem hierarchy, rooted at /.</figcaption>
+      </div>
+
+      <h3>Working with Files</h3>
+
+      <p>
+        Creating, viewing, copying, moving, and deleting files are the bread and butter of command-line
+        work. The <code>touch</code> command creates an empty file (or updates the timestamp of an
+        existing one). The <code>cat</code> command displays a file's entire contents on screen, which
+        is handy for short files. For longer files, <code>head</code> shows the first few lines and
+        <code>tail</code> shows the last few, while <code>more</code> lets you page through a file one
+        screenful at a time. To copy a file, use <code>cp source destination</code>. To move or rename
+        a file, use <code>mv</code>. And to delete a file, use <code>rm</code>&mdash;but be careful,
+        because Linux does not have a recycle bin. When a file is removed, it is gone.
+      </p>
+
+      <h3>Text Processing</h3>
+
+      <p>
+        Linux provides a rich suite of tools for processing text, which is important because so much of
+        the data you encounter&mdash;log files, configuration files, sensor readings saved to CSV&mdash;is
+        plain text. The <code>cut</code> command extracts specific columns from structured text (for example,
+        <code>cut -d',' -f2 data.csv</code> extracts the second comma-delimited field). The <code>paste</code>
+        command merges lines from multiple files side by side. The <code>sort</code> command sorts lines
+        alphabetically or numerically. And then there is <code>grep</code>, arguably the most important text
+        tool in the Linux arsenal.
+      </p>
+
+      <p>
+        <span class="key-term" data-note-id="note-grep">grep</span>
+        searches files for lines that match a given pattern and prints them. At its simplest,
+        <code>grep "error" logfile.txt</code> finds every line containing the word "error." But grep's
+        true power comes from its support for <strong>regular expressions</strong>, a pattern-matching
+        language that lets you describe complex text patterns concisely. The dot (<code>.</code>) matches
+        any single character. A character set like <code>[aeiou]</code> matches any one of the enclosed
+        characters. The caret (<code>^</code>) anchors a pattern to the beginning of a line, and the dollar
+        sign (<code>$</code>) anchors it to the end. The question mark (<code>?</code>) makes the preceding
+        element optional. Combining these, you can write patterns like
+        <code>[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}</code> to match email addresses&mdash;a far
+        cry from simple string searching.
+      </p>
+      <aside class="margin-note" id="note-grep">Global Regular Expression Print &mdash; a command-line tool that searches files for lines matching a given pattern and prints them.</aside>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Regex Quick Reference</div>
+        <p>
+          <code>.</code> &mdash; any single character.
+          <code>[abc]</code> &mdash; any one of a, b, or c.
+          <code>^</code> &mdash; start of line.
+          <code>$</code> &mdash; end of line.
+          <code>?</code> &mdash; preceding element is optional (0 or 1 times).
+          <code>*</code> &mdash; preceding element repeats 0 or more times.
+          <code>+</code> &mdash; preceding element repeats 1 or more times.
+          Regular expressions are a deep topic, but even these basics will serve you well when searching
+          log files and processing sensor data.
+        </p>
+      </div>
+
+      <h3>System Management</h3>
+
+      <p>
+        When something goes wrong on a Linux machine&mdash;or when you simply want to know what is
+        running&mdash;you reach for the process management commands. The <code>ps</code> command lists
+        running processes; <code>ps aux</code> shows all processes on the system with detailed information.
+        The <code>top</code> command provides a real-time, continuously updating view of system activity,
+        showing CPU usage, memory consumption, and the most resource-hungry processes. Its more
+        modern cousin, <code>htop</code>, adds color coding and an interactive interface. To stop a
+        misbehaving process, use <code>kill</code> followed by the process ID (PID). And to install new
+        software, the <code>sudo apt-get install</code> command (on Debian-based systems like Ubuntu)
+        fetches and installs packages from online repositories. We will discuss both <code>sudo</code>
+        and process management in greater depth later in this chapter.
+      </p>
+
+      <h3>Getting Help</h3>
+
+      <p>
+        No one memorizes every flag and option for every command. The <code>man</code> command (short
+        for "manual") is your built-in reference: <code>man ls</code> opens the full documentation for
+        <code>ls</code>, including every option it supports. The <code>history</code> command shows you
+        every command you have recently typed, which is invaluable when you need to recall a complex
+        pipeline from earlier in the day. The <code>alias</code> command lets you create shortcuts for
+        commands you use frequently (for instance, <code>alias ll='ls -la'</code>). And <code>clear</code>
+        tidies up your terminal when it gets cluttered with output.
+      </p>
+
+      <!-- Terminal demo -->
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">pi@raspberrypi: ~</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">pi@raspberrypi:~ $ </span><span class="command">pwd</span></div>
+          <div class="output">/home/pi</div>
+          <div><span class="prompt">pi@raspberrypi:~ $ </span><span class="command">ls -la</span></div>
+          <div class="output">total 32
+drwxr-xr-x  4 pi pi 4096 Jan 15 09:22 .
+drwxr-xr-x  3 root root 4096 Jan 10 14:00 ..
+-rw-------  1 pi pi  220 Jan 10 14:00 .bash_history
+-rw-r--r--  1 pi pi  220 Jan 10 14:00 .bash_logout
+-rw-r--r--  1 pi pi 3523 Jan 10 14:00 .bashrc
+drwxr-xr-x  2 pi pi 4096 Jan 15 09:20 projects
+-rw-r--r--  1 pi pi  807 Jan 10 14:00 .profile
+drwxr-xr-x  2 pi pi 4096 Jan 12 16:45 sensor_data</div>
+          <div><span class="prompt">pi@raspberrypi:~ $ </span><span class="command">cd projects</span></div>
+          <div><span class="prompt">pi@raspberrypi:~/projects $ </span><span class="command">mkdir iot-lab</span></div>
+          <div><span class="prompt">pi@raspberrypi:~/projects $ </span><span class="command">cd iot-lab</span></div>
+          <div><span class="prompt">pi@raspberrypi:~/projects/iot-lab $ </span><span class="command">touch sensor_reader.py</span></div>
+          <div><span class="prompt">pi@raspberrypi:~/projects/iot-lab $ </span><span class="command">ls</span></div>
+          <div class="output">sensor_reader.py</div>
+          <div><span class="prompt">pi@raspberrypi:~/projects/iot-lab $ </span><span class="command">grep -r "temperature" ../sensor_data/</span></div>
+          <div class="output">../sensor_data/readings.csv:2025-01-15,temperature,22.4
+../sensor_data/readings.csv:2025-01-15,temperature,22.7
+../sensor_data/readings.csv:2025-01-15,temperature,23.1</div>
+          <div><span class="prompt">pi@raspberrypi:~/projects/iot-lab $ </span><span class="command">cat ../sensor_data/readings.csv | sort -t',' -k3 -n | tail -3</span></div>
+          <div class="output">2025-01-15,humidity,65.2
+2025-01-15,humidity,68.9
+2025-01-15,humidity,71.3</div>
+        </div>
+      </div>
+
+      <!-- Command reference table -->
+      <h3>Command Reference</h3>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Command</th>
+              <th>Purpose</th>
+              <th>Example</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>pwd</code></td>
+              <td>Print current working directory</td>
+              <td><code>pwd</code></td>
+            </tr>
+            <tr>
+              <td><code>ls</code></td>
+              <td>List files and directories</td>
+              <td><code>ls -la</code></td>
+            </tr>
+            <tr>
+              <td><code>cd</code></td>
+              <td>Change directory</td>
+              <td><code>cd /home/pi/projects</code></td>
+            </tr>
+            <tr>
+              <td><code>mkdir</code></td>
+              <td>Create a new directory</td>
+              <td><code>mkdir my_project</code></td>
+            </tr>
+            <tr>
+              <td><code>touch</code></td>
+              <td>Create an empty file</td>
+              <td><code>touch notes.txt</code></td>
+            </tr>
+            <tr>
+              <td><code>cat</code></td>
+              <td>Display file contents</td>
+              <td><code>cat config.txt</code></td>
+            </tr>
+            <tr>
+              <td><code>cp</code></td>
+              <td>Copy files or directories</td>
+              <td><code>cp file.txt backup/</code></td>
+            </tr>
+            <tr>
+              <td><code>mv</code></td>
+              <td>Move or rename files</td>
+              <td><code>mv old.py new.py</code></td>
+            </tr>
+            <tr>
+              <td><code>rm</code></td>
+              <td>Remove files (irreversible!)</td>
+              <td><code>rm temp.log</code></td>
+            </tr>
+            <tr>
+              <td><code>head</code> / <code>tail</code></td>
+              <td>Show first/last lines of a file</td>
+              <td><code>tail -20 server.log</code></td>
+            </tr>
+            <tr>
+              <td><code>grep</code></td>
+              <td>Search file contents with patterns</td>
+              <td><code>grep -i "error" *.log</code></td>
+            </tr>
+            <tr>
+              <td><code>cut</code></td>
+              <td>Extract columns from structured text</td>
+              <td><code>cut -d',' -f1,3 data.csv</code></td>
+            </tr>
+            <tr>
+              <td><code>sort</code></td>
+              <td>Sort lines of text</td>
+              <td><code>sort -n numbers.txt</code></td>
+            </tr>
+            <tr>
+              <td><code>ps</code></td>
+              <td>List running processes</td>
+              <td><code>ps aux</code></td>
+            </tr>
+            <tr>
+              <td><code>kill</code></td>
+              <td>Send a signal to a process</td>
+              <td><code>kill 1234</code></td>
+            </tr>
+            <tr>
+              <td><code>chmod</code></td>
+              <td>Change file permissions</td>
+              <td><code>chmod +x script.sh</code></td>
+            </tr>
+            <tr>
+              <td><code>man</code></td>
+              <td>Open the manual for a command</td>
+              <td><code>man grep</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ============================================================
+           Section 5: Piping & Redirection
+           ============================================================ -->
+      <h2 id="piping-and-redirection">Piping &amp; Redirection</h2>
+
+      <p class="lead">
+        The real magic of the Linux command line does not come from any single command. It comes from
+        the ability to chain commands together, feeding the output of one into the input of the next,
+        like water flowing through a series of pipes. This is not a metaphor&mdash;the mechanism is
+        literally called <em>piping</em>, and it is one of the foundational ideas of Unix philosophy.
+      </p>
+
+      <p>
+        Every Linux program has three standard
+        <span class="key-term" data-note-id="note-streams">streams</span>:
+        <strong>stdin</strong> (standard input, where the program reads data from),
+        <strong>stdout</strong> (standard output, where it writes normal results), and
+        <strong>stderr</strong> (standard error, where it writes error messages). By default, stdin comes
+        from your keyboard, and both stdout and stderr go to your terminal screen. But with redirection
+        operators, you can reroute these streams anywhere.
+      </p>
+      <aside class="margin-note" id="note-streams">Predefined communication channels: stdin (standard input, file descriptor 0), stdout (standard output, fd 1), and stderr (standard error, fd 2).</aside>
+
+      <p>
+        The <code>&gt;</code> operator redirects stdout to a file, creating the file if it does not exist
+        or overwriting it if it does. For example, <code>ls &gt; files.txt</code> saves the directory
+        listing to a file instead of printing it on screen. The <code>&gt;&gt;</code> operator appends
+        to a file rather than overwriting it, which is useful for accumulating log data over time. The
+        <code>&lt;</code> operator redirects stdin, reading from a file instead of the keyboard. And
+        <code>2&gt;</code> redirects stderr specifically, so you can separate error messages from normal
+        output&mdash;for instance, <code>find / -name "*.conf" 2&gt; /dev/null</code> discards permission
+        errors while showing the results.
+      </p>
+
+      <p>
+        The pipe operator (<code>|</code>) is where things get truly powerful. It takes the stdout of
+        one command and feeds it directly into the stdin of another, without any intermediate file. The
+        command <code>ls | tail -2</code> lists the files in a directory and then shows only the last
+        two. The command <code>cat access.log | grep "404" | sort | uniq -c | sort -rn | head -10</code>
+        reads a web server log, finds all 404 errors, sorts them, counts unique entries, sorts by count
+        in descending order, and shows the top 10. Each program in the pipeline does one simple thing,
+        but together they perform a sophisticated analysis in a single line.
+      </p>
+
+      <!-- Pipe & redirection flow diagram -->
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'stdin (0)', color: 'var(--accent-teal)' },
+            { label: 'Command', color: 'var(--accent-cardinal)' },
+            { label: 'stdout (1)', color: 'var(--accent-teal)' },
+            { label: 'Pipe |', color: 'var(--accent-gold)' },
+            { label: 'Command', color: 'var(--accent-cardinal)' },
+            { label: 'stdout (1)', color: 'var(--accent-teal)' }
+          ], { title: 'Unix Pipe Data Flow', direction: 'horizontal', boxWidth: 100 });
+        </script>
+        <figcaption>Figure 2.2 — Data flows through Unix pipes: each command's stdout becomes the next command's stdin.</figcaption>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Bash</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Save a directory listing to a file
+ls -la > directory_contents.txt
+
+# Append today's sensor reading to a log
+echo "2025-01-15,temperature,22.4" >> sensor_log.csv
+
+# Count how many Python files exist in a project
+find . -name "*.py" | wc -l
+
+# Find the 5 largest files in the current directory
+ls -lS | head -6
+
+# Search for errors and save them, discarding other output
+grep "ERROR" application.log > errors.txt 2>/dev/null
+
+# Chain together a data processing pipeline
+cat readings.csv | cut -d',' -f3 | sort -n | tail -5</code></pre>
+      </div>
+
+      <p>
+        This philosophy&mdash;build small tools that do one thing well and connect them through
+        pipes&mdash;is the heart of the Unix way of thinking. It was articulated by Doug McIlroy,
+        the inventor of Unix pipes, and it remains as powerful and relevant today as it was in the 1970s.
+        Rather than building monolithic programs that try to do everything, you compose solutions from
+        simple, interchangeable parts. It is a lesson that applies far beyond the command line.
+      </p>
+
+      <figure class="figure-portrait">
+        <img src="../images/people/doug-mcilroy.svg" alt="Doug McIlroy" loading="lazy">
+        <figcaption>Doug McIlroy, inventor of Unix pipes. Public domain.</figcaption>
+      </figure>
+
+      <!-- Quiz 1: after pipes section -->
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">What is the output of the following command? <code>echo "hello world" | wc -w</code></p>
+        <ul class="quiz-options">
+          <li>hello world</li>
+          <li>11</li>
+          <li data-correct>2</li>
+          <li>1</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><code>wc -w</code> counts the number of words in its input. "hello world" contains 2 words, so the output is <strong>2</strong>. The pipe sends the output of <code>echo</code> as input to <code>wc</code>.</p>
+        </div>
+      </details>
+
+      <details class="chapter-quiz">
+        <summary>Predict the Output</summary>
+        <p class="quiz-question">A file called <code>sensor_log.txt</code> contains 200 lines, each starting with a timestamp. What does this pipeline produce?<br><code>cat sensor_log.txt | grep "ERROR" | sort | head -5</code></p>
+        <ul class="quiz-options">
+          <li>The last 5 error lines in the file</li>
+          <li data-correct>The first 5 error lines in alphabetical (sorted) order</li>
+          <li>The first 5 lines of the file that do not contain "ERROR"</li>
+          <li>All error lines, sorted and truncated to 5 characters</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text"><code>grep "ERROR"</code> filters only lines containing "ERROR". <code>sort</code> arranges them alphabetically. <code>head -5</code> takes the first 5. So you get the <strong>first 5 error lines in sorted order</strong>. This kind of pipeline composition is how Unix tools become powerful — each tool does one thing, and pipes connect them.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 6: File Permissions & Access Control
+           ============================================================ -->
+      <h2 id="file-permissions">File Permissions &amp; Access Control</h2>
+
+      <p class="lead">
+        Linux is a multi-user operating system, designed from the start to let many people share a single
+        machine without stepping on each other's work. The mechanism that makes this possible is a
+        precise and elegant system of file permissions. Every file and directory on a Linux system has
+        an owner, a group, and a set of permissions that determine exactly who can read it, write to it,
+        or execute it.
+      </p>
+
+      <p>
+        When you run <code>ls -la</code>, the leftmost column of each entry shows the permission string.
+        It looks something like <code>-rwxr-xr--</code>. The first character indicates the type (a dash
+        for a regular file, <code>d</code> for a directory). The remaining nine characters are three
+        groups of three: the first group is the <strong>owner's</strong> permissions, the second is the
+        <strong>group's</strong>, and the third is <strong>everyone else's</strong> (sometimes called
+        "other"). Within each group, <code>r</code> means read permission, <code>w</code> means write
+        permission, and <code>x</code> means execute permission. A dash in any position means that
+        permission is denied.
+      </p>
+
+      <p>
+        The <code>chmod</code> command changes these permissions, and it supports two notations. The
+        <strong>symbolic</strong> notation is readable and intuitive: <code>chmod u+x script.sh</code>
+        adds execute permission for the user (owner), <code>chmod g-w report.txt</code> removes write
+        permission for the group, <code>chmod a+r data.csv</code> grants read permission to all, and
+        <code>chmod o-rwx private.key</code> removes all permissions for others. The
+        <strong>octal</strong> notation uses three digits, each between 0 and 7, where 4 means read,
+        2 means write, 1 means execute, and you sum them for each group. So <code>chmod 755 script.sh</code>
+        gives the owner full permissions (7 = 4+2+1) and everyone else read-and-execute permissions
+        (5 = 4+1). The notation <code>chmod 644 report.txt</code> gives the owner read-write and
+        everyone else read-only. And the notorious <code>chmod 777</code> gives everyone full permissions
+        on everything&mdash;something you should almost never do in practice.
+      </p>
+
+      <p>
+        Each user on a Linux system has their own home directory, typically located at
+        <code>/home/username</code>. This is your personal workspace, and by default, other users cannot
+        modify your files there. But sometimes you need to perform actions that require privileges beyond
+        those of a normal user&mdash;installing software, modifying system configuration files, or
+        accessing hardware devices. This is where
+        <span class="key-term" data-note-id="note-sudo">sudo</span>
+        comes in.
+      </p>
+      <aside class="margin-note" id="note-sudo">Superuser Do &mdash; a command that lets authorized users execute a single command with root (administrator) privileges.</aside>
+
+      <p>
+        The <code>sudo</code> command (short for "superuser do") lets an authorized user execute a single
+        command with root privileges&mdash;the highest level of access on the system. You will use it
+        frequently: <code>sudo apt-get install python3</code> to install software,
+        <code>sudo nano /etc/hosts</code> to edit system configuration files, and so on. The system will
+        prompt you for your password to confirm that you are indeed authorized. Use <code>sudo</code>
+        thoughtfully; with great power comes the ability to accidentally delete your entire file system
+        with a single mistyped command.
+      </p>
+
+      <blockquote>
+        <p>
+          "Make me a sandwich." "No." "Sudo make me a sandwich." "Okay."
+        </p>
+        <cite>&mdash; xkcd #149, illustrating the power of sudo</cite>
+      </blockquote>
+
+      <!-- Quiz 2: after file permissions section -->
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">Given the permission string <code>-rwxr-x---</code>, who can execute this file?</p>
+        <ul class="quiz-options">
+          <li>Only the owner</li>
+          <li data-correct>The owner and members of the group</li>
+          <li>Everyone (owner, group, and others)</li>
+          <li>No one — execute permission is not set</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The permission string breaks down as: owner=<code>rwx</code> (read, write, execute), group=<code>r-x</code> (read, execute), others=<code>---</code> (no permissions). Both the owner and group members have the execute bit (<code>x</code>) set, so both can execute the file. Others cannot.</p>
+        </div>
+      </details>
+
+      <details class="chapter-quiz">
+        <summary>Debug This</summary>
+        <p class="quiz-question">You create a Python script called <code>sensor.py</code> and try to run it with <code>./sensor.py</code>, but get <code>Permission denied</code>. Running <code>ls -l sensor.py</code> shows <code>-rw-r--r--</code>. What command fixes this?</p>
+        <ul class="quiz-options">
+          <li><code>sudo rm sensor.py</code></li>
+          <li><code>chmod 444 sensor.py</code></li>
+          <li data-correct><code>chmod +x sensor.py</code></li>
+          <li><code>chown root sensor.py</code></li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The file lacks execute permission (no <code>x</code> in <code>-rw-r--r--</code>). Running <code>chmod +x sensor.py</code> adds execute permission for all users. Alternatively, <code>chmod 755 sensor.py</code> would set <code>rwxr-xr-x</code>. Note that you could also run <code>python3 sensor.py</code> without changing permissions, since Python interprets the file rather than executing it directly.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           Section 7: Text Editing with Vi/Vim
+           ============================================================ -->
+      <h2 id="text-editing-with-vim">Text Editing with Vi/Vim</h2>
+
+      <p class="lead">
+        When you are connected to a Raspberry Pi over SSH, you cannot open VS Code or Sublime Text.
+        You need a text editor that runs entirely in the terminal, and the one you are most likely to
+        encounter&mdash;the one that has been installed on virtually every Unix system for nearly five
+        decades&mdash;is Vi, and its successor, Vim.
+      </p>
+
+      <p>
+        The original <strong>Vi</strong> editor was created by Bill Joy in 1976 at UC Berkeley. It was
+        revolutionary for its time: a screen-oriented editor at a time when most text editing was done
+        line-by-line. In 1991, Bram Moolenaar released <strong>Vim</strong> (Vi IMproved), which added
+        syntax highlighting, scripting capabilities, multiple undo levels, and a plugin system. More
+        recently, <strong>NeoVim</strong>, forked from Vim in 2014, has pushed the boundaries further
+        with Lua scripting support and features that approach those of a modern IDE. Each generation
+        built on the same foundational design.
+      </p>
+
+      <figure class="figure-portrait">
+        <img src="../images/people/bill-joy.svg" alt="Bill Joy" loading="lazy">
+        <figcaption>Bill Joy, vi creator &amp; Sun co-founder. CC BY 2.0.</figcaption>
+      </figure>
+
+      <p>
+        What makes Vi/Vim unusual&mdash;and initially confusing&mdash;is its use of
+        <strong>modes</strong>. Most editors you have used are always in "insert" mode: you type, and
+        characters appear. Vim is different. When you first open it, you are in
+        <strong>Normal mode</strong>, where every key is a command rather than a character. Pressing
+        <code>j</code> moves the cursor down a line. Pressing <code>dd</code> deletes the current line.
+        Pressing <code>yy</code> copies it. To actually type text, you press <code>i</code> to enter
+        <strong>Insert mode</strong>, do your typing, and then press <code>Esc</code> to return to
+        Normal mode. To save a file or quit, you press <code>:</code> to enter <strong>Command mode</strong>,
+        then type a command like <code>:w</code> (write/save), <code>:q</code> (quit), or
+        <code>:wq</code> (save and quit). If you have made changes and want to abandon them,
+        <code>:q!</code> quits without saving.
+      </p>
+
+      <p>
+        This modal design feels alien at first, but it has a logic to it. In Normal mode, you navigate
+        and manipulate text with incredible efficiency, using single keystrokes instead of reaching for
+        the mouse or pressing Ctrl-Shift-something. Experienced Vim users edit text at the speed of
+        thought. You do not need to become a Vim expert for this course, but you do need to know enough
+        to edit a configuration file on a remote device without panicking. The survival commands below
+        will get you through.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Vim Survival Guide</div>
+        <p>
+          <code>vim filename</code> &mdash; open a file in Vim.<br>
+          <code>i</code> &mdash; enter Insert mode (now you can type normally).<br>
+          <code>Esc</code> &mdash; return to Normal mode.<br>
+          <code>:w</code> &mdash; save (write) the file.<br>
+          <code>:q</code> &mdash; quit Vim.<br>
+          <code>:wq</code> &mdash; save and quit.<br>
+          <code>:q!</code> &mdash; quit without saving (discard changes).<br>
+          <code>dd</code> &mdash; delete the current line (in Normal mode).<br>
+          <code>u</code> &mdash; undo the last change.<br>
+          <code>/pattern</code> &mdash; search for "pattern" in the file.<br>
+          <code>:set number</code> &mdash; show line numbers.
+        </p>
+        <p>
+          The single most important thing to remember: if you get confused, press <code>Esc</code>
+          a few times to return to Normal mode, then type <code>:q!</code> to quit without saving.
+          You can always start over.
+        </p>
+      </div>
+
+      <div class="callout callout-history">
+        <div class="callout-title">A Brief History of Terminal Editors</div>
+        <p>
+          <strong>1976</strong> &mdash; Bill Joy creates Vi at UC Berkeley, a visual editor for the
+          Unix terminal that replaces line-by-line editing.<br>
+          <strong>1991</strong> &mdash; Bram Moolenaar releases Vim (Vi IMproved), adding syntax
+          highlighting, a scripting language, and a plugin ecosystem.<br>
+          <strong>2014</strong> &mdash; NeoVim forks from Vim, introducing Lua-based configuration,
+          asynchronous plugin support, and features that rival modern IDEs.
+        </p>
+      </div>
+
+      <!-- ============================================================
+           Section 8: Files, Processes, and the Kernel
+           ============================================================ -->
+      <h2 id="files-processes-and-the-kernel">Files, Processes, and the Kernel</h2>
+
+      <p class="lead">
+        To truly understand Linux, you need to look beneath the surface of commands and files and
+        appreciate the abstractions the operating system provides. Two of the most important are the
+        hierarchical file system and the process model&mdash;and both are mediated by the kernel
+        through system calls.
+      </p>
+
+      <h3>The File System</h3>
+
+      <p>
+        Linux organizes everything into a single hierarchical tree rooted at <code>/</code>. Unlike
+        Windows, which uses drive letters like <code>C:\</code>, Linux mounts all storage devices into
+        this one unified tree. Every file and directory is represented internally by an
+        <span class="key-term" data-note-id="note-inode">inode</span>,
+        a data structure that stores the file's metadata: its size, permissions, timestamps, and the
+        physical location of its data on disk. The inode does <em>not</em> store the file's name; names
+        are stored in directory entries that point to inodes. This is why a single file can have multiple
+        names (hard links) pointing to the same inode.
+      </p>
+      <aside class="margin-note" id="note-inode">A data structure on a filesystem that stores metadata about a file (size, permissions, timestamps, location on disk) &mdash; everything except the file's name and its actual data.</aside>
+
+      <p>
+        One of the most elegant ideas in Unix design is that <em>everything is a file</em>. Physical
+        devices like hard drives, USB ports, and serial connections appear as special files in the
+        <code>/dev</code> directory. Your hard drive might be <code>/dev/sda</code>, a USB serial
+        connection to an Arduino might be <code>/dev/ttyUSB0</code>, and the null device&mdash;a black
+        hole that silently discards anything written to it&mdash;lives at
+        <span class="key-term" data-note-id="note-dev-null">/dev/null</span>.
+        This uniform interface means the same tools you use to read and write regular files can also be
+        used to interact with hardware, which is a powerful simplification.
+      </p>
+      <aside class="margin-note" id="note-dev-null">A special file that discards all data written to it and returns end-of-file when read. Often used to suppress unwanted output.</aside>
+
+      <h3>Processes</h3>
+
+      <p>
+        Every running program on a Linux system is a <span class="key-term" data-note-id="note-process">process</span>.
+        When you type a command at the shell, the shell creates a new process to execute that command.
+        Each process is identified by a unique <strong>PID</strong> (Process ID) and has a parent
+        process that created it, forming a tree structure. The very first process, called <code>init</code>
+        (or <code>systemd</code> on modern systems), has PID 1 and is the ancestor of every other
+        process on the system. You can see this hierarchy using <code>ps</code>, <code>top</code>, or
+        <code>htop</code>.
+      </p>
+      <aside class="margin-note" id="note-process">An instance of a running program, with its own memory space, file descriptors, and process ID (PID). Processes are the unit of execution in Linux.</aside>
+
+      <p>
+        Processes communicate with the kernel through system calls, and they communicate with each
+        other (and with the user) through
+        <span class="key-term" data-note-id="note-signals">signals</span>.
+        Signals are asynchronous notifications that interrupt a process to tell it something has
+        happened. When you press <code>Ctrl-C</code> in the terminal, you are sending the
+        <strong>SIGINT</strong> (Signal Interrupt) signal to the foreground process, asking it to
+        terminate gracefully. The <code>kill</code> command sends <strong>SIGTERM</strong> (Signal
+        Terminate) by default, which also requests a graceful shutdown but can be sent to any process
+        by PID. If a process refuses to terminate, <strong>SIGKILL</strong> (sent via
+        <code>kill -9</code>) forcibly destroys it&mdash;the process cannot catch or ignore this signal.
+        Other signals include <strong>SIGALRM</strong>, which delivers a timer notification, and
+        <strong>SIGSTOP</strong>, which pauses a process until it receives <strong>SIGCONT</strong>.
+      </p>
+      <aside class="margin-note" id="note-signals">Asynchronous notifications sent to a process to notify it of an event. Signals can be sent by the kernel, by other processes, or by the user.</aside>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Bash</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># List all running processes with details
+ps aux
+
+# Show processes in a tree hierarchy
+ps auxf
+
+# Real-time system monitor
+top
+
+# Find the PID of a specific process
+ps aux | grep python
+
+# Send SIGTERM to gracefully stop a process
+kill 12345
+
+# Send SIGKILL to force-stop a stubborn process
+kill -9 12345
+
+# Discard unwanted output using /dev/null
+command_that_prints_too_much 2>/dev/null</code></pre>
+      </div>
+
+      <h3>System Calls: The Bridge</h3>
+
+      <p>
+        System calls are the fundamental interface between user-space applications and the kernel.
+        Every meaningful action your programs take&mdash;opening a file, creating a process, sending
+        data over the network&mdash;ultimately becomes a system call. The <code>open()</code> system
+        call asks the kernel to open a file and return a file descriptor. The <code>read()</code> and
+        <code>write()</code> system calls transfer data through that file descriptor. The
+        <code>fork()</code> system call creates a copy of the current process, which is how new
+        processes are born. And <code>kill()</code> sends a signal to another process. Understanding
+        that this layer exists&mdash;that your programs never directly touch hardware but always go
+        through the kernel&mdash;is essential for understanding how Linux works and why it is so stable.
+        The kernel is the gatekeeper, and system calls are the gate.
+      </p>
+
+      <p>
+        You can actually watch system calls happening in real time using the <code>strace</code> tool.
+        Running <code>strace ls</code>, for example, shows every system call that the <code>ls</code>
+        command makes as it reads the directory contents. You will see calls to <code>openat()</code>,
+        <code>getdents64()</code>, <code>write()</code>, and many others. This kind of visibility is
+        one of the great strengths of Linux as a learning platform: the abstractions are powerful, but
+        they are also transparent. You can always peel back a layer and see exactly what the operating
+        system is doing on your behalf.
+      </p>
+
+      <!-- ============================================================
+           Section 9: Version Control with Git
+           ============================================================ -->
+      <h2 id="version-control-with-git">Version Control with Git</h2>
+
+      <p class="lead">
+        Imagine writing a Python script on your laptop, testing it locally, and then needing to get it
+        onto a Raspberry Pi across the room&mdash;or across the country. You could use a USB drive, or
+        email the file to yourself, but these approaches are fragile, error-prone, and do not scale.
+        The professional solution is version control, and the tool that dominates the landscape is Git.
+      </p>
+
+      <p>
+        <span class="key-term" data-note-id="note-git">Git</span>
+        was created by Linus Torvalds in 2005 specifically to manage the development of the Linux
+        kernel. After a falling out with the commercial version control tool they had been using, Torvalds
+        decided to build his own&mdash;and being Linus Torvalds, he built one of the most influential
+        software tools of the 21st century. Git is a <em>distributed</em> version control system, meaning
+        every developer has a complete copy of the project's history on their own machine. You can commit
+        changes, create branches, and review history even without a network connection.
+      </p>
+      <aside class="margin-note" id="note-git">A distributed version control system that tracks changes to files over time, enabling collaboration, branching, and recovery of previous versions.</aside>
+
+      <p>
+        In this course, Git serves a very practical role. The typical workflow looks like this: you write
+        and test code on your laptop, then <code>git push</code> your changes to a remote repository on
+        GitHub. Then you SSH into your Raspberry Pi and <code>git pull</code> those changes down. This
+        laptop-to-GitHub-to-Pi pipeline is clean, reliable, and gives you a complete history of every
+        change you have ever made. If something breaks, you can look at the diff between the working
+        version and the broken one. If you need to go back, you can revert to any previous commit.
+      </p>
+
+      <!-- Git workflow flow diagram -->
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'Edit Files', color: '#7C3AED' },
+            { label: 'git add', color: 'var(--accent-gold)' },
+            { label: 'git commit', color: 'var(--accent-teal)' },
+            { label: 'git push', color: 'var(--accent-cardinal)' },
+            { label: 'Raspberry Pi', color: '#059669' }
+          ], { title: 'Git Workflow', direction: 'horizontal', boxWidth: 110 });
+        </script>
+        <figcaption>Figure 2.3 — The Git workflow: edit, stage, commit, push to your Raspberry Pi.</figcaption>
+      </div>
+
+      <p>
+        There is an alternative for quick file transfers:
+        <code>scp</code> (secure copy), which uses SSH to copy files directly between machines. The
+        command <code>scp script.py pi@10.102.231.120:/home/pi/projects/</code> copies a file from your
+        laptop to your Pi. This is convenient for one-off transfers, but it does not give you version
+        history, branching, or any of the other benefits of proper version control. For anything beyond
+        a quick test, Git is the right tool.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Bash</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># On your laptop: initialize a repo and push to GitHub
+git init
+git add sensor_reader.py
+git commit -m "Add initial sensor reader script"
+git remote add origin https://github.com/ttrojan/iot-project.git
+git push -u origin main
+
+# On your Raspberry Pi: pull the code down
+git clone https://github.com/ttrojan/iot-project.git
+cd iot-project
+python3 sensor_reader.py
+
+# After making changes on your laptop, update the Pi
+# Laptop:
+git add .
+git commit -m "Fix temperature calibration offset"
+git push
+
+# Raspberry Pi:
+git pull</code></pre>
+      </div>
+
+      <p>
+        Version control is not just a convenience&mdash;it is a discipline. It forces you to think about
+        your changes in discrete, documented units. It creates an audit trail. It enables collaboration,
+        because multiple people can work on the same project without overwriting each other's changes.
+        And in IoT development, where you are deploying code to devices in the field, knowing exactly
+        what version of software is running on which device is not optional. Git gives you that
+        traceability. Start using it now, commit often, and write clear commit messages. Your future
+        self will thank you.
+      </p>
+
+      <div class="callout callout-important">
+        <div class="callout-title">The Git Workflow for This Course</div>
+        <p>
+          <strong>Laptop</strong> &rarr; <code>git push</code> &rarr; <strong>GitHub</strong> &rarr;
+          <code>git pull</code> &rarr; <strong>Raspberry Pi</strong>
+        </p>
+        <p>
+          This is the standard workflow you will use throughout this book. Write code on your laptop where
+          you have a comfortable editor and fast internet. Push to GitHub for backup and collaboration.
+          Pull onto your Raspberry Pi for deployment and testing. Repeat.
+        </p>
+      </div>
+
+      <hr>
+
+      <p>
+        This chapter has given you the foundational tools of the Linux ecosystem: the command line for
+        navigating and manipulating files, SSH for connecting to remote devices, pipes and redirection
+        for composing powerful data pipelines, permissions for controlling access, Vim for editing files
+        on headless machines, a model of how processes and the kernel interact, and Git for managing
+        your code across devices. These are not just academic topics&mdash;they are the daily tools of
+        every IoT engineer, systems programmer, and DevOps professional. In the next chapter, we will
+        turn to the programming language that ties it all together: Python.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Open a terminal and navigate directories with <code>cd</code>, <code>ls</code>, <code>pwd</code></li>
+          <li>Create, copy, move, and remove files and directories</li>
+          <li>Connect to a Raspberry Pi or remote server via SSH</li>
+          <li>Chain commands with pipes (<code>|</code>) and redirect output with <code>&gt;</code>, <code>&gt;&gt;</code>, <code>&lt;</code></li>
+          <li>Read and set file permissions using <code>chmod</code> and understand the owner/group/other model</li>
+          <li>Open, edit, save, and quit files in Vim</li>
+          <li>Initialize a Git repo, commit changes, create branches, and push to a remote</li>
+        </ul>
+      </div>
+
+      <!-- Chapter Navigation -->
+      <nav class="chapter-nav">
+        <a href="ch1-internet-of-things.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous</span>
+          <span class="chapter-nav-title">The Internet of Things</span>
+        </a>
+        <a href="ch3-python-essentials.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">Programming with Python</span>
+        </a>
+      </nav>
+
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p><strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026</p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chapter 4: How the Internet Works - The Internet of Things</title>
+  <meta name="description" content="The five-layer Internet model, packet encapsulation, routing, protocols, and the elegant architecture that connects billions of devices.">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    /* Chapter 4 specific styles for encapsulation diagram */
+    .encap-diagram {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: var(--space-xl) var(--space-md);
+    }
+    .encap-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      transition: all var(--duration-normal) var(--ease-out);
+      width: 100%;
+      max-width: 520px;
+    }
+    .encap-row:hover {
+      transform: scale(1.03);
+    }
+    .encap-segment {
+      padding: 10px 14px;
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      text-align: center;
+      color: white;
+      white-space: nowrap;
+      line-height: 1.3;
+    }
+    .encap-segment:first-child {
+      border-radius: var(--radius-md) 0 0 var(--radius-md);
+    }
+    .encap-segment:last-child {
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    }
+    .encap-segment:only-child {
+      border-radius: var(--radius-md);
+    }
+    .encap-segment.data { background: #7C3AED; flex: 1; }
+    .encap-segment.tcp-hdr { background: #2563EB; }
+    .encap-segment.ip-hdr { background: #059669; }
+    .encap-segment.eth-hdr { background: #D97706; }
+    .encap-segment.eth-ftr { background: #B45309; }
+    .encap-label {
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      text-align: right;
+      width: 100px;
+      flex-shrink: 0;
+      padding-right: var(--space-md);
+      font-weight: 500;
+    }
+    .encap-arrow {
+      color: var(--text-muted);
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+
+    /* Hourglass SVG styles */
+    .hourglass-container {
+      display: flex;
+      justify-content: center;
+      padding: var(--space-lg) 0;
+    }
+    .hourglass-container svg text {
+      font-family: var(--font-sans);
+    }
+
+    /* Comparison table highlight */
+    .highlight-row td {
+      background: var(--accent-teal-bg) !important;
+      font-weight: 600;
+    }
+
+    /* Network tools grid */
+    .tools-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-lg);
+      margin: var(--space-xl) 0;
+    }
+    @media (max-width: 768px) {
+      .tools-grid {
+        grid-template-columns: 1fr;
+      }
+      .encap-label {
+        width: 70px;
+        font-size: 0.65rem;
+      }
+      .encap-segment {
+        padding: 8px 6px;
+        font-size: 0.65rem;
+      }
+    }
+    .tool-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: var(--space-lg);
+      transition: all var(--duration-fast);
+    }
+    .tool-card:hover {
+      border-color: var(--border-medium);
+      box-shadow: var(--shadow-sm);
+    }
+    .tool-card h4 {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--accent-teal);
+      margin-bottom: var(--space-sm);
+      margin-top: 0;
+    }
+    .tool-card p {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      margin-bottom: 0;
+      line-height: var(--leading-normal);
+    }
+  </style>
+</head>
+<body>
+  <div class="reading-progress"></div>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a href="../index.html" class="site-logo">
+        <span class="logo-accent">IoT</span>
+        <span>The Internet of Things</span>
+      </a>
+      <nav class="header-nav">
+        <a href="../index.html">Home</a>
+        <button class="theme-toggle" aria-label="Toggle dark mode">&#9790;</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="chapter-layout">
+    <aside class="chapter-sidebar">
+      <div class="toc-label">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#computer-networks">What is a Computer Network?</a></li>
+        <li class="toc-h3"><a href="#network-metrics">Metrics that Matter</a></li>
+        <li><a href="#five-layer-model">The Five-Layer Internet Model</a></li>
+        <li class="toc-h3"><a href="#layer-by-layer">Layer by Layer</a></li>
+        <li class="toc-h3"><a href="#narrow-waist">The Narrow Waist</a></li>
+        <li><a href="#abstraction-encapsulation">Abstraction &amp; Encapsulation</a></li>
+        <li class="toc-h3"><a href="#encap-visual">How Encapsulation Works</a></li>
+        <li><a href="#protocols">Protocols: The Rules</a></li>
+        <li><a href="#routing">Routing on the Internet</a></li>
+        <li class="toc-h3"><a href="#autonomous-systems">Autonomous Systems</a></li>
+        <li class="toc-h3"><a href="#routing-protocols">Routing Protocols</a></li>
+        <li><a href="#osi-model">The OSI Seven-Layer Model</a></li>
+        <li><a href="#network-tools">Network Tools on Linux</a></li>
+      </ul>
+    </aside>
+
+    <article class="chapter-content">
+      <div class="chapter-header">
+        <span class="chapter-number">Chapter 4</span>
+        <h1>How the Internet Works</h1>
+        <p class="chapter-subtitle">The five-layer model, packet encapsulation, and the elegant architecture that connects billions of devices.</p>
+        <div class="chapter-meta">
+          <span>Based on Lectures 4 &amp; 5</span>
+          <span>~22 min read</span>
+        </div>
+      </div>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Learning Objectives</div>
+        <p><em>Prerequisites: Chapter 1 (IoT overview). No networking experience required.</em></p>
+        <ul>
+          <li>Describe the five-layer TCP/IP Internet model and explain the role of each layer</li>
+          <li>Explain how data is encapsulated as it moves down the protocol stack</li>
+          <li>Distinguish between circuit switching and packet switching</li>
+          <li>Trace how packets are routed across the Internet using IP addressing and routing tables</li>
+          <li>Apply Dijkstra's algorithm to find shortest paths in a network graph</li>
+        </ul>
+      </div>
+
+      <!-- ============================================================
+           SECTION 1: What is a Computer Network?
+           ============================================================ -->
+      <h2 id="computer-networks">What is a Computer Network?</h2>
+
+      <p class="lead">
+        At the most fundamental level, a <strong>computer network</strong> is a set of devices &mdash; called
+        <span class="key-term" data-note-id="note-nodes">nodes</span>
+        &mdash; that can communicate with each other over some form of communications channel. That definition is
+        deceptively simple. It encompasses everything from two Raspberry Pis connected by a USB cable on your
+        desk to the global Internet linking billions of devices across continents. The goal, in every case, is the
+        same: <em>efficiently move data from one device to another</em>.
+      </p>
+      <aside class="margin-note" id="note-nodes">Any device capable of sending or receiving data on a network: a laptop, a server, a smartphone, a Raspberry Pi, even a smart thermostat.</aside>
+
+      <p>
+        To talk about networks with precision, we need a small vocabulary. The
+        <span class="key-term" data-note-id="note-medium">medium</span>
+        is the physical material that carries signals &mdash; it might be a copper wire, a strand of glass fiber, or
+        simply the air between a Wi-Fi router and your laptop. A
+        <span class="key-term" data-note-id="note-channel">channel</span>
+        is the logical link between two devices over that medium. And each device on the network is a
+        <span class="key-term" data-note-id="note-node">node</span>
+        (or <strong>host</strong>) &mdash; any device able to send and receive data.
+      </p>
+      <aside class="margin-note" id="note-medium">The physical material that carries signals: copper wire, optical fiber, or the air itself for wireless links.</aside>
+      <aside class="margin-note" id="note-channel">A logical communication link between two devices, possibly using a shared physical medium.</aside>
+      <aside class="margin-note" id="note-node">Also called a host. Any device that can send or receive data.</aside>
+
+      <p>
+        Communication channels come in two flavors. A
+        <span class="key-term" data-note-id="note-half-duplex">half-duplex</span>
+        channel allows data to flow in both directions, but only one direction at a time &mdash; think of a
+        walkie-talkie, where you press a button to talk and then release it to listen. A
+        <span class="key-term" data-note-id="note-full-duplex">full-duplex</span>
+        channel allows simultaneous transmission in both directions, much like a telephone conversation
+        where both parties can speak and listen at the same time. Most modern wired network connections
+        are full-duplex, while many wireless protocols are inherently half-duplex because the radio
+        cannot transmit and receive on the same frequency simultaneously.
+      </p>
+      <aside class="margin-note" id="note-half-duplex">Only one side can transmit at a time, like a walkie-talkie.</aside>
+      <aside class="margin-note" id="note-full-duplex">Both sides can transmit simultaneously, like a phone call.</aside>
+
+      <h3 id="network-metrics">Metrics that Matter</h3>
+
+      <p>
+        Not all networks are created equal, and the way we evaluate a network depends on what we need it to do.
+        Here are the metrics that engineers care about most:
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>What It Measures</th>
+              <th>Example</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Throughput / Bandwidth</strong></td>
+              <td>How much data can be transferred per unit time (bits per second)</td>
+              <td>A gigabit Ethernet link: 1 Gbps</td>
+            </tr>
+            <tr>
+              <td><strong>Latency</strong></td>
+              <td>The delay from sending to receiving a piece of data</td>
+              <td>Ping to a nearby server: ~5 ms</td>
+            </tr>
+            <tr>
+              <td><strong>Reliability</strong></td>
+              <td>Probability that data arrives correctly and completely</td>
+              <td>Fiber optic: extremely low error rates</td>
+            </tr>
+            <tr>
+              <td><strong>Jitter</strong></td>
+              <td>Variation in latency over time</td>
+              <td>Critical for voice/video calls</td>
+            </tr>
+            <tr>
+              <td><strong>Energy Efficiency</strong></td>
+              <td>Energy consumed per bit transmitted</td>
+              <td>Battery-powered IoT sensors must minimize this</td>
+            </tr>
+            <tr>
+              <td><strong>Cost</strong></td>
+              <td>Monetary expense of building and operating the network</td>
+              <td>Fiber vs. wireless trade-offs</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        In IoT systems, these trade-offs become especially sharp. A temperature sensor on a remote
+        bridge might need extreme energy efficiency and reliability but can tolerate high latency.
+        A video surveillance system, on the other hand, demands high throughput and low jitter. Understanding
+        these metrics is the first step toward making intelligent design choices &mdash; and the layered
+        architecture of the Internet is what lets us reason about these trade-offs systematically.
+      </p>
+
+      <!-- ============================================================
+           SECTION 2: The Five-Layer Internet Model
+           ============================================================ -->
+      <h2 id="five-layer-model">The Five-Layer Internet Model</h2>
+
+      <p class="lead">
+        The Internet is staggeringly complex &mdash; billions of devices, countless physical links,
+        thousands of applications &mdash; yet it works reliably every day. The secret is
+        <em>layering</em>: the system is organized into five distinct layers, each with a well-defined
+        job and a clean interface to its neighbors. This architecture allows engineers to reason about,
+        build, and debug each layer independently.
+      </p>
+
+      <p>
+        Think of it like the postal system. When you write a letter, you do not need to know whether the
+        mail carrier drives a truck or flies a plane. You just address the envelope and drop it in the
+        mailbox. Each "layer" of the postal system &mdash; writing, addressing, sorting, transporting,
+        delivering &mdash; has a clear responsibility, and each one can change its internal workings
+        without breaking the others. The Internet works the same way.
+      </p>
+
+      <h3 id="layer-by-layer">Layer by Layer</h3>
+
+      <p>
+        Click on any layer in the diagram below to explore what it does, which protocols live there,
+        and what unit of data it works with.
+      </p>
+
+      <div class="interactive-diagram">
+        <div class="diagram-title">The Five-Layer Internet Model</div>
+        <div class="network-layers">
+          <div class="network-layer layer-5">
+            <span class="layer-number">Layer 5</span> Application
+            <div class="layer-detail">
+              The layer closest to the user. Software applications like web browsers, email clients,
+              and SSH terminals live here. Protocols include HTTP, SMTP, DNS, and SSH.
+              Data unit: <strong>Message</strong>.
+            </div>
+          </div>
+          <div class="network-layer layer-4">
+            <span class="layer-number">Layer 4</span> Transport
+            <div class="layer-detail">
+              Provides host-to-host communication with reliability and error-detection. Multiplexes
+              connections using port numbers. Protocols: <strong>TCP</strong> (reliable, ordered) and
+              <strong>UDP</strong> (fast, best-effort). Data unit: <strong>Segment</strong> (TCP) /
+              <strong>Datagram</strong> (UDP).
+            </div>
+          </div>
+          <div class="network-layer layer-3">
+            <span class="layer-number">Layer 3</span> Network
+            <div class="layer-detail">
+              Handles end-to-end routing across multiple networks using logical addresses.
+              Protocols: <strong>IPv4</strong>, <strong>IPv6</strong>. Routers operate here,
+              forwarding packets toward their destination. Data unit: <strong>Packet</strong>.
+            </div>
+          </div>
+          <div class="network-layer layer-2">
+            <span class="layer-number">Layer 2</span> Data Link
+            <div class="layer-detail">
+              Moves data across a single physical hop using hardware (MAC) addresses. Handles
+              access to the shared medium. Standards: Ethernet (802.3), Wi-Fi (802.11),
+              Zigbee/Bluetooth (802.15.x). Data unit: <strong>Frame</strong>.
+            </div>
+          </div>
+          <div class="network-layer layer-1">
+            <span class="layer-number">Layer 1</span> Physical
+            <div class="layer-detail">
+              The actual hardware: wires, fiber optic cables, radio antennas. Concerned with
+              signaling individual bits &mdash; voltage levels, light pulses, or radio frequencies.
+              Standards: CAT 5/6 cable, RF wireless. Data unit: <strong>Bit</strong>.
+            </div>
+          </div>
+        </div>
+        <div class="diagram-hint">Click a layer to learn more</div>
+      </div>
+
+      <p>
+        Let us walk through each layer in a bit more detail. At the <strong>top</strong> sits the
+        <strong>Application layer</strong> (Layer 5). This is where you, the user, interact with the
+        network. When you type a URL into your browser, the browser uses the HTTP protocol at the
+        Application layer to construct a request message. When you connect to a remote server with SSH,
+        that is also Layer 5 at work. Email clients use SMTP to send mail and IMAP or POP3 to receive it.
+        The key insight is that every networked application speaks its own Application-layer protocol, but
+        they all rely on the same layers below.
+      </p>
+
+      <p>
+        Beneath the Application layer is the <strong>Transport layer</strong> (Layer 4). Its job is to provide
+        host-to-host communication &mdash; getting data from one machine to another, reliably or otherwise.
+        The two dominant protocols here are <strong>TCP</strong> (Transmission Control Protocol), which provides
+        reliable, ordered delivery with error detection and flow control, and <strong>UDP</strong> (User
+        Datagram Protocol), which provides a lightweight, best-effort service with no guarantees of delivery
+        or ordering. TCP is what your web browser uses; UDP is what your video calls and online games prefer,
+        because speed matters more than perfection. The Transport layer also introduces <strong>port numbers</strong>,
+        which allow multiple applications on the same machine to use the network simultaneously &mdash; your
+        browser on port 443, your SSH session on port 22, your email client on port 587, all sharing the same
+        physical connection.
+      </p>
+
+      <p>
+        The <strong>Network layer</strong> (Layer 3) is the routing engine of the Internet. It uses
+        <strong>logical addresses</strong> &mdash; IP addresses &mdash; to route packets from source to
+        destination across potentially dozens of intermediate networks. Routers are the key devices here:
+        each router examines the destination IP address in a packet's header and decides which link to
+        forward it on, hop by hop, until the packet reaches its final destination. The two versions of
+        the Internet Protocol, <strong>IPv4</strong> (32-bit addresses) and <strong>IPv6</strong>
+        (128-bit addresses), both live at this layer.
+      </p>
+
+      <p>
+        The <strong>Data Link layer</strong> (Layer 2) handles communication over a single physical link.
+        While the Network layer deals with end-to-end routing, the Data Link layer is concerned with
+        <em>single-hop delivery</em> &mdash; getting a frame from one device to the very next device on
+        the same local network. It uses <strong>physical addresses</strong> (MAC addresses) rather than
+        logical ones. This is where standards like <strong>Ethernet</strong> (IEEE 802.3),
+        <strong>Wi-Fi</strong> (IEEE 802.11), and IoT-oriented protocols like
+        <strong>Zigbee</strong> and <strong>Bluetooth</strong> (IEEE 802.15.x) operate. Each of these
+        defines how devices share the communication medium and detect transmission errors.
+      </p>
+
+      <p>
+        Finally, at the bottom, the <strong>Physical layer</strong> (Layer 1) is the raw hardware. It is
+        the copper wire in your Ethernet cable, the glass fiber carrying laser pulses across an ocean, or
+        the radio waves emanating from your Wi-Fi antenna. This layer's concern is the signaling of
+        individual bits: what voltage represents a 1, what frequency carries the data, how fast the
+        bits are clocked. Standards here include CAT 5 and CAT 6 cabling for wired Ethernet and
+        various RF wireless specifications.
+      </p>
+
+      <h3 id="narrow-waist">The Narrow Waist of the Internet</h3>
+
+      <div class="callout callout-note">
+        <div class="callout-title">The Hourglass Architecture</div>
+        <p>
+          The Internet's architecture is sometimes described as an <strong>hourglass</strong> with
+          a "narrow waist." At the waist sits a single protocol: <strong>IP</strong> (the Internet
+          Protocol). Above it, many different transport and application protocols can flourish &mdash;
+          TCP, UDP, HTTP, MQTT, SSH, and thousands of others. Below it, many different link and
+          physical technologies can carry IP packets &mdash; Ethernet, Wi-Fi, cellular, satellite,
+          Zigbee, and more.
+        </p>
+        <p>
+          This design is extraordinarily powerful. It means <em>everything runs over IP</em>, and
+          <em>IP runs over everything</em>. A new application does not need to worry about what
+          physical network it will run on. A new link technology does not need to worry about what
+          applications will use it. IP is the universal adapter, and this narrow waist is arguably the
+          single most important architectural decision in the history of networking.
+        </p>
+      </div>
+
+      <div class="figure">
+        <div class="hourglass-container">
+          <svg viewBox="0 0 400 340" width="400" height="340" role="img" aria-label="Hourglass diagram showing the narrow waist of IP in the Internet architecture">
+            <!-- Application layer - wide top -->
+            <polygon points="60,10 340,10 290,60 110,60" fill="#7C3AED" opacity="0.9"/>
+            <text x="200" y="42" text-anchor="middle" fill="white" font-size="13" font-weight="600">HTTP, SSH, SMTP, DNS, MQTT ...</text>
+
+            <!-- Transport layer -->
+            <polygon points="110,66 290,66 260,110 140,110" fill="#2563EB" opacity="0.9"/>
+            <text x="200" y="94" text-anchor="middle" fill="white" font-size="13" font-weight="600">TCP, UDP</text>
+
+            <!-- Network layer - the narrow waist -->
+            <rect x="160" y="116" width="80" height="44" rx="4" fill="#059669"/>
+            <text x="200" y="143" text-anchor="middle" fill="white" font-size="14" font-weight="700">IP</text>
+
+            <!-- Arrow labels on the side -->
+            <line x1="355" y1="80" x2="355" y2="155" stroke="var(--text-muted)" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+            <text x="370" y="125" fill="var(--text-muted)" font-size="10" font-weight="600" transform="rotate(90 370,125)">narrow waist</text>
+            <defs><marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="var(--text-muted)"/></marker></defs>
+
+            <!-- Data Link layer -->
+            <polygon points="140,166 260,166 290,216 110,216" fill="#D97706" opacity="0.9"/>
+            <text x="200" y="197" text-anchor="middle" fill="white" font-size="12" font-weight="600">Ethernet, Wi-Fi, Zigbee, BLE ...</text>
+
+            <!-- Physical layer - wide bottom -->
+            <polygon points="110,222 290,222 340,272 60,272" fill="#DC2626" opacity="0.9"/>
+            <text x="200" y="253" text-anchor="middle" fill="white" font-size="12" font-weight="600">Copper, Fiber, RF Wireless ...</text>
+
+            <!-- Layer labels on left -->
+            <text x="48" y="42" text-anchor="end" fill="var(--text-muted)" font-size="10" font-weight="600">L5</text>
+            <text x="48" y="94" text-anchor="end" fill="var(--text-muted)" font-size="10" font-weight="600">L4</text>
+            <text x="48" y="143" text-anchor="end" fill="var(--text-muted)" font-size="10" font-weight="600">L3</text>
+            <text x="48" y="197" text-anchor="end" fill="var(--text-muted)" font-size="10" font-weight="600">L2</text>
+            <text x="48" y="253" text-anchor="end" fill="var(--text-muted)" font-size="10" font-weight="600">L1</text>
+
+            <!-- Caption -->
+            <text x="200" y="305" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-style="italic">Everything runs over IP. IP runs over everything.</text>
+          </svg>
+        </div>
+        <figcaption>The hourglass architecture of the Internet. IP at Layer 3 is the universal common language.</figcaption>
+      </div>
+
+
+      <!-- ============================================================
+           SECTION 3: Abstraction and Encapsulation
+           ============================================================ -->
+      <h2 id="abstraction-encapsulation">Abstraction and Encapsulation</h2>
+
+      <p class="lead">
+        Layering only works if each layer can operate independently. The mechanism that makes this
+        possible is <strong>abstraction</strong>: each layer treats the data it receives from the layer
+        above as opaque &mdash; just a sequence of bytes &mdash; without needing to understand its contents.
+        The Transport layer does not care whether the Application data is an HTTP request or an email
+        message. The Network layer does not care whether the transport protocol is TCP or UDP. Each
+        layer has a single, focused responsibility and trusts its neighbors to handle theirs.
+      </p>
+
+      <p>
+        This abstraction is enforced through a process called
+        <span class="key-term" data-note-id="note-encapsulation">encapsulation</span>.
+        When data travels <em>down</em> the protocol stack on the sending device, each layer adds
+        its own control information &mdash; a <strong>header</strong>, and sometimes a
+        <strong>footer</strong> &mdash; around the data it received from the layer above. This wrapping
+        provides each layer with the metadata it needs to do its job: addressing, error detection,
+        sequencing, and more. When the data arrives at the receiving device, the process reverses:
+        each layer strips off its own header, reads the control information, and passes the remaining
+        payload up to the next layer.
+      </p>
+      <aside class="margin-note" id="note-encapsulation">The process by which each network layer wraps the data from the layer above with its own header (and sometimes footer) information before passing it down.</aside>
+
+      <p>
+        The beauty of encapsulation is that it creates a clean separation of concerns. The application
+        developer writes code that produces a message. The transport layer wraps that message in a TCP
+        segment with port numbers and sequence numbers. The network layer wraps the segment in an IP
+        packet with source and destination addresses. The data link layer wraps the packet in an
+        Ethernet frame with MAC addresses and an error-detection trailer. And the physical layer
+        converts it all to signals on the wire. At no point does any layer need to peek inside
+        the payload it received from above.
+      </p>
+
+      <h3 id="encap-visual">How Encapsulation Works</h3>
+
+      <p>
+        The diagram below shows how a simple message is progressively wrapped as it descends through
+        the layers. Notice how each layer adds its own header (and in Ethernet's case, also a footer
+        for error-checking). The entire package from the layer above becomes the <em>payload</em> of
+        the current layer.
+      </p>
+
+      <div class="interactive-diagram">
+        <div class="diagram-title">Packet Encapsulation: Wrapping Data Layer by Layer</div>
+        <div class="encap-diagram">
+
+          <!-- Application layer: just the message -->
+          <div class="encap-row">
+            <div class="encap-label">Application</div>
+            <div class="encap-segment data" style="border-radius: var(--radius-md);">Message Data</div>
+          </div>
+
+          <div class="encap-arrow">&darr;</div>
+
+          <!-- Transport layer: TCP header + data -->
+          <div class="encap-row">
+            <div class="encap-label">Transport</div>
+            <div class="encap-segment tcp-hdr">TCP Hdr</div>
+            <div class="encap-segment data">Message Data</div>
+          </div>
+
+          <div class="encap-arrow">&darr;</div>
+
+          <!-- Network layer: IP header + TCP header + data -->
+          <div class="encap-row">
+            <div class="encap-label">Network</div>
+            <div class="encap-segment ip-hdr">IP Hdr</div>
+            <div class="encap-segment tcp-hdr">TCP Hdr</div>
+            <div class="encap-segment data">Message Data</div>
+          </div>
+
+          <div class="encap-arrow">&darr;</div>
+
+          <!-- Data Link layer: Eth header + IP header + TCP header + data + Eth footer -->
+          <div class="encap-row">
+            <div class="encap-label">Data Link</div>
+            <div class="encap-segment eth-hdr">Eth Hdr</div>
+            <div class="encap-segment ip-hdr">IP Hdr</div>
+            <div class="encap-segment tcp-hdr">TCP Hdr</div>
+            <div class="encap-segment data">Message Data</div>
+            <div class="encap-segment eth-ftr">Eth Ftr</div>
+          </div>
+
+          <div class="encap-arrow">&darr;</div>
+
+          <!-- Physical layer: bits on the wire -->
+          <div class="encap-row">
+            <div class="encap-label">Physical</div>
+            <div class="encap-segment" style="background: #6B7280; border-radius: var(--radius-md); flex: 1; letter-spacing: 3px; font-family: var(--font-mono);">
+              01001000 01100101 01101100 01101100 01101111 ...
+            </div>
+          </div>
+
+        </div>
+        <div class="diagram-hint">Each layer treats everything from the layer above as opaque payload</div>
+      </div>
+
+      <p>
+        At the receiving end, the process unwinds in reverse. The Physical layer recovers the raw bits
+        from the signal. The Data Link layer reads the Ethernet header, verifies the error-detection
+        footer, and strips both away. The Network layer reads the IP header to confirm the packet has
+        reached the right destination, then strips it. The Transport layer reads the TCP header to
+        determine which application port to deliver to, reassembles segments in order, and strips
+        the header. Finally, the Application layer receives the original message, exactly as it was sent.
+      </p>
+
+      <p>
+        This layered encapsulation and de-encapsulation happens billions of times per second across the
+        Internet, and it is the fundamental mechanism that allows such a diverse, heterogeneous system
+        to function as a coherent whole. A packet might begin as an HTTP request on your laptop,
+        travel over Wi-Fi to your router, cross a fiber optic link to your ISP, hop through a dozen
+        routers, arrive at a data center over Ethernet, and be delivered to a web server &mdash; all
+        without the application ever knowing or caring about the physical journey.
+      </p>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">When a web browser sends an HTTP request, what is the correct order of encapsulation from top to bottom?</p>
+        <ul class="quiz-options">
+          <li>Ethernet Frame → IP Packet → TCP Segment → HTTP Data</li>
+          <li>HTTP Data → IP Packet → TCP Segment → Ethernet Frame</li>
+          <li data-correct>HTTP Data → TCP Segment → IP Packet → Ethernet Frame</li>
+          <li>TCP Segment → HTTP Data → Ethernet Frame → IP Packet</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">Encapsulation works top-down: the <strong>HTTP message</strong> (application data) is wrapped in a <strong>TCP segment</strong> (transport), which is wrapped in an <strong>IP packet</strong> (network), which is wrapped in an <strong>Ethernet frame</strong> (link). Each layer adds its own header around the data from the layer above.</p>
+        </div>
+      </details>
+
+      <!-- ============================================================
+           SECTION 4: Protocols: The Rules of Communication
+           ============================================================ -->
+      <h2 id="protocols">Protocols: The Rules of Communication</h2>
+
+      <p class="lead">
+        A <span class="key-term" data-note-id="note-protocol">protocol</span>
+        is a set of rules that govern how devices communicate. Just as human conversation relies on
+        shared language and social conventions &mdash; taking turns, using agreed-upon words, confirming
+        understanding &mdash; networked devices need formal specifications for how to format data, signal
+        readiness, handle errors, and negotiate capabilities. Without protocols, two devices connected by
+        a wire would be like two people trying to have a conversation in different languages with no
+        interpreter.
+      </p>
+      <aside class="margin-note" id="note-protocol">A set of rules and conventions governing how data is formatted, transmitted, and received over a network.</aside>
+
+      <p>
+        Every layer in the Internet model has its own protocols, and each protocol defines the format of
+        the data units at that layer. These data units go by different names at each layer, reflecting
+        the different levels of abstraction. At the Application layer, the unit of data is simply called
+        a <strong>message</strong> &mdash; the actual content being communicated, such as an HTTP request
+        or the body of an email. When that message is handed down to the Transport layer, it is wrapped
+        with port numbers, sequence numbers, and error-detection codes to form a <strong>segment</strong>
+        (in TCP) or a <strong>datagram</strong> (in UDP).
+      </p>
+
+      <p>
+        The Network layer takes that segment and wraps it further with source and destination IP addresses
+        and routing information to create a <strong>packet</strong>. The Data Link layer then encases the
+        packet in a <strong>frame</strong>, adding MAC addresses for local delivery and an error-checking
+        trailer. Finally, at the Physical layer, the entire frame is converted into raw
+        <strong>bits</strong> &mdash; electrical voltages, light pulses, or radio waves &mdash; that
+        travel across the physical medium. Each name change marks a change in the level of abstraction
+        and the kind of control information that has been added.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createMatrixDiagram(
+            ['Application', 'Transport', 'Network', 'Link', 'Physical'],
+            ['Protocol', 'Unit', 'Devices'],
+            [
+              ['HTTP, DNS, SMTP', 'Message', 'Proxy, Firewall'],
+              ['TCP, UDP', 'Segment/Dgram', 'Gateway'],
+              ['IP, ICMP', 'Packet', 'Router'],
+              ['Ethernet, Wi-Fi', 'Frame', 'Switch, AP'],
+              ['Signals', 'Bits', 'Hub, Cable']
+            ],
+            { title: 'Protocol-Layer Mapping Matrix' }
+          );
+        </script>
+        <figcaption>Figure 4.1 — Mapping protocols, data units, and devices to each network layer.</figcaption>
+      </div>
+
+      <p>
+        The <strong>header</strong> at each layer carries the control information that the protocol needs
+        to do its job. A TCP header, for example, contains the source and destination port numbers, a
+        sequence number for ordering, an acknowledgment number for reliability, flags for connection
+        management, and a checksum for error detection. An IP header contains the source and destination
+        IP addresses, a time-to-live counter (to prevent packets from circulating forever), and fields
+        that identify which transport protocol is being used. An Ethernet header contains the source and
+        destination MAC addresses and a type field that identifies the network-layer protocol.
+      </p>
+
+      <p>
+        Protocols are defined in documents called <strong>RFCs</strong> (Requests for Comments), published
+        by the Internet Engineering Task Force (IETF). Despite the modest name, RFCs are the definitive
+        standards of the Internet. RFC 791 defines IPv4. RFC 793 defines TCP. RFC 2616 defined HTTP/1.1.
+        These documents specify every byte of every header, every state machine, every error condition.
+        They are the blueprints of the Internet, and they are all freely available to read.
+      </p>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Tip: Reading Protocol Headers</div>
+        <p>
+          When you study a new protocol, start by looking at its header format. The header tells you
+          everything the protocol cares about: what information it needs to do its job, how much
+          overhead it adds, and what features it supports. A protocol with a simple header (like UDP,
+          at just 8 bytes) is designed for simplicity and speed. A protocol with a complex header
+          (like TCP, at 20+ bytes) is designed for reliability and control.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">Which layer of the Internet protocol stack is responsible for routing packets between networks?</p>
+        <ul class="quiz-options">
+          <li>Application Layer</li>
+          <li>Transport Layer</li>
+          <li data-correct>Network Layer</li>
+          <li>Link Layer</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The <strong>Network Layer</strong> (Layer 3) handles routing packets between networks using IP addresses. Routers operate at this layer, using routing tables and protocols like BGP and OSPF to determine the best path for each packet.</p>
+        </div>
+      </details>
+
+
+      <!-- ============================================================
+           SECTION 5: Routing on the Internet
+           ============================================================ -->
+      <h2 id="routing">Routing on the Internet</h2>
+
+      <p class="lead">
+        When you send a packet from your laptop in Los Angeles to a server in Tokyo, it does not travel
+        in a straight line. It hops through a series of routers, each one making a local decision about
+        where to forward the packet next. The process of determining these paths is called
+        <span class="key-term" data-note-id="note-routing">routing</span>,
+        and it is one of the Internet's most remarkable accomplishments.
+      </p>
+      <aside class="margin-note" id="note-routing">The process of selecting paths in a network along which to send data packets from source to destination.</aside>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createSequenceDiagram(
+            [{ label: 'Client' }, { label: 'Router A' }, { label: 'Router B' }, { label: 'Server' }],
+            [
+              { from: 0, to: 1, label: 'SYN' },
+              { from: 1, to: 2, label: 'Forward' },
+              { from: 2, to: 3, label: 'Forward' },
+              { from: 3, to: 2, label: 'SYN-ACK' },
+              { from: 2, to: 1, label: 'Forward' },
+              { from: 1, to: 0, label: 'SYN-ACK' },
+              { from: 0, to: 1, label: 'ACK + Data' },
+              { from: 1, to: 2, label: 'Forward' },
+              { from: 2, to: 3, label: 'Forward' }
+            ],
+            { title: 'Packet Journey Through the Network' }
+          );
+        </script>
+        <figcaption>Figure 4.2 — A packet's journey from client to server through intermediate routers.</figcaption>
+      </div>
+
+      <h3 id="autonomous-systems">A Network of Networks</h3>
+
+      <p>
+        The Internet is not a single monolithic network. It is a <em>network of networks</em> &mdash; a
+        vast federation of independently operated domains called
+        <span class="key-term" data-note-id="note-autonomous-systems">Autonomous Systems</span>
+        (ASes). Each Autonomous System is a collection of IP networks managed by a single organization
+        &mdash; a university, a corporation, an Internet Service Provider. USC has its own AS. So does
+        Google, AT&amp;T, and Comcast. Each AS manages its own internal routing and connects to other
+        ASes through carefully negotiated peering agreements.
+      </p>
+      <aside class="margin-note" id="note-autonomous-systems">A collection of IP networks and routers under the control of one organization that presents a common routing policy to the Internet.</aside>
+
+      <p>
+        This federated structure is critical to the Internet's scalability. No single entity needs to know
+        the complete topology of the entire Internet. Each AS only needs to know how to route packets
+        within its own borders and which neighboring ASes to hand off traffic to for external
+        destinations. This divide-and-conquer strategy is what allows the Internet to scale to billions
+        of devices without any central controller.
+      </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
+            { label: 'AS 1 (ISP)', color: 'var(--accent-cardinal)' },
+            { label: 'IXP', color: 'var(--accent-gold)' },
+            { label: 'AS 2 (ISP)', color: 'var(--accent-teal)' },
+            { label: 'IXP', color: 'var(--accent-gold)' },
+            { label: 'AS 3 (Cloud)', color: '#7C3AED' }
+          ], { title: 'Autonomous Systems Topology', direction: 'horizontal', boxWidth: 110 });
+        </script>
+        <figcaption>Figure 4.3 — Autonomous Systems connect at Internet Exchange Points (IXPs) to route traffic.</figcaption>
+      </div>
+
+      <div class="callout callout-history">
+        <div class="callout-title">A Historical Snapshot</div>
+        <p>
+          In 1999, researcher Bill Cheswick created one of the most famous visualizations of the
+          Internet: a graph showing the interconnection of Autonomous Systems as a luminous,
+          web-like structure. Even then, with far fewer connected devices than today, the image
+          revealed the stunning complexity and organic, decentralized nature of the Internet's
+          topology. Today, with over 70,000 autonomous systems and billions of connected devices,
+          that web has grown orders of magnitude more intricate.
+        </p>
+      </div>
+
+      <h3 id="routing-protocols">Interior and Exterior Routing</h3>
+
+      <p>
+        Because the Internet is organized as autonomous systems, routing happens at two distinct levels.
+        <strong>Interior routing</strong> handles traffic <em>within</em> a single AS. Here, the
+        administrators have full control and can choose whichever routing protocol best suits their
+        network. The most widely deployed interior routing protocol is <strong>OSPF</strong> (Open
+        Shortest Path First), a link-state protocol in which every router maintains a complete map of
+        the AS topology and computes shortest paths using Dijkstra's algorithm. An older and simpler
+        alternative is <strong>RIP</strong> (Routing Information Protocol), a distance-vector protocol
+        where routers periodically exchange their routing tables with immediate neighbors and gradually
+        converge on shortest paths. Cisco environments often use <strong>EIGRP</strong> (Enhanced
+        Interior Gateway Routing Protocol), a hybrid that combines features of both link-state and
+        distance-vector approaches for faster convergence and lower overhead.
+      </p>
+
+      <p>
+        <strong>Exterior routing</strong> handles traffic <em>between</em> autonomous systems. Here,
+        there is essentially one protocol that rules them all:
+        <span class="key-term" data-note-id="note-bgp">BGP</span>
+        (Border Gateway Protocol). BGP is sometimes called "the protocol that makes the Internet work."
+        It operates between border routers at the edges of autonomous systems, exchanging information
+        about which IP address ranges (prefixes) are reachable through which paths. BGP decisions
+        are influenced not only by network topology but also by business policies &mdash; whether two
+        ASes have a peering agreement, whether one pays the other for transit, and so on.
+      </p>
+      <aside class="margin-note" id="note-bgp">Border Gateway Protocol &mdash; the routing protocol that glues the Internet's autonomous systems together.</aside>
+
+      <p>
+        The distinction between interior and exterior routing reflects a fundamental reality of the
+        Internet: it is simultaneously a technical system (where shortest paths and link costs matter)
+        and an economic system (where business relationships and policies shape traffic flows). BGP
+        sits at this intersection, and its behavior &mdash; sometimes surprising, occasionally
+        fragile &mdash; has profound implications for the reliability and performance of the global
+        Internet.
+      </p>
+
+      <div class="callout callout-warning">
+        <div class="callout-title">BGP and Internet Fragility</div>
+        <p>
+          Because BGP relies on trust between autonomous systems, a single misconfigured BGP
+          announcement can cause widespread outages. In 2008, Pakistan Telecom accidentally announced
+          a BGP route for YouTube's IP addresses, causing YouTube traffic worldwide to be
+          misdirected to Pakistan for several hours. These "BGP hijacks" remain one of the
+          Internet's most significant vulnerabilities. Understanding routing is not just an academic
+          exercise &mdash; it has real consequences for the reliability of the systems we build.
+        </p>
+      </div>
+
+      <h3 id="dijkstra-algorithm">Computing Shortest Paths: Dijkstra's Algorithm</h3>
+
+      <p>
+        We mentioned that OSPF computes shortest paths using Dijkstra's algorithm. But what does this actually mean? At its core, <span class="key-term" data-note-id="note-routing-table">routing</span> is about answering one question: given a packet addressed to some destination, which neighbor should I forward it to? Each router maintains a <strong>routing table</strong> &mdash; a lookup mapping each destination address to a <strong>next-hop address</strong>. The packet does not need to know the entire path; it only needs the next hop at each step, like following a chain of signposts.
+      </p>
+      <aside class="margin-note" id="note-routing-table">A data structure maintained by each router that maps destination addresses to next-hop addresses. The routing table determines where each incoming packet should be forwarded on its journey toward its final destination.</aside>
+
+      <p>
+        The most important property of a well-configured network is <strong>reachability</strong>: the routing tables at all routers must be collectively configured so that a packet originating at <em>any</em> source can reach <em>any</em> destination without getting stuck in a loop. Ensuring reachability across a network of thousands of routers is where routing algorithms earn their keep.
+      </p>
+
+      <p>
+        <strong>Dijkstra's algorithm</strong>, published in 1959 by Dutch computer scientist Edsger W. Dijkstra, computes the shortest path from a given source node to every other node in a weighted graph. The "weight" on each edge can represent whatever cost metric matters &mdash; delay, hop count, bandwidth, or financial cost. In OSPF, each router floods information about its directly connected links to all other routers in the AS, giving every router a complete map of the topology. Each router then independently runs Dijkstra's algorithm on this map to compute its own optimal routing table.
+      </p>
+
+      <p>
+        The algorithm works by maintaining a "tentative distance" for each node (initially infinity for all except the source, which starts at zero). It greedily selects the unvisited node with the smallest tentative distance, examines all its neighbors, and updates their tentative distances if a shorter path has been found. The current node is then marked as "visited," meaning its shortest distance is finalized. This repeats until all nodes are visited.
+      </p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">Pseudocode &mdash; Dijkstra's Algorithm</span>
+          <button class="copy-btn">Copy</button>
+        </div>
+        <pre><code># Dijkstra's Shortest Path Algorithm
+# Input: Graph G = (V, E) with edge costs c(e), source node s
+# Output: Shortest distance d[v] and predecessor pred[v] for all v
+
+def dijkstra(G, s):
+    d = {v: infinity for v in G.vertices}
+    pred = {v: None for v in G.vertices}
+    d[s] = 0
+    unvisited = set(G.vertices)
+
+    while unvisited:
+        # Select unvisited node with smallest tentative distance
+        v = min(unvisited, key=lambda u: d[u])
+        unvisited.remove(v)
+
+        # Update neighbors
+        for (v, w) in G.edges_from(v):
+            if w in unvisited and d[v] + c(v, w) &lt; d[w]:
+                d[w] = d[v] + c(v, w)
+                pred[w] = v
+
+    return d, pred</code></pre>
+      </div>
+
+      <p>
+        Consider a small network with six nodes: A, B, C, D, E, and F, with edge costs: C&ndash;A&nbsp;=&nbsp;4, C&ndash;B&nbsp;=&nbsp;1, C&ndash;F&nbsp;=&nbsp;1, B&ndash;A&nbsp;=&nbsp;1, B&ndash;E&nbsp;=&nbsp;10, F&ndash;E&nbsp;=&nbsp;1, F&ndash;D&nbsp;=&nbsp;1, and A&ndash;D&nbsp;=&nbsp;6. Starting from source C, the algorithm first labels C with cost 0 and everything else with infinity. It visits C, updating B to cost 1, A to cost 4, and F to cost 1. Next it picks B (cost 1) and updates A to cost 2 (cheaper than the direct C&rarr;A path of cost 4). Then it visits F, updating D to cost 2 and E to cost 2. The final shortest distances from C are:
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Destination</th>
+              <th>Shortest Cost from C</th>
+              <th>Path</th>
+              <th>Next Hop from C</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>A</td><td>2</td><td>C &rarr; B &rarr; A</td><td>B</td></tr>
+            <tr><td>B</td><td>1</td><td>C &rarr; B</td><td>B</td></tr>
+            <tr><td>D</td><td>2</td><td>C &rarr; F &rarr; D</td><td>F</td></tr>
+            <tr><td>E</td><td>2</td><td>C &rarr; F &rarr; E</td><td>F</td></tr>
+            <tr><td>F</td><td>1</td><td>C &rarr; F</td><td>F</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Notice that the direct link from C to A (cost 4) is not used &mdash; the indirect path through B is cheaper. In bidirectional graphs (where each link has the same cost in both directions), the shortest path from V to W is simply the reverse of the shortest path from W to V. Running Dijkstra from every node as source produces a complete set of optimal routing tables for the entire network.
+      </p>
+
+      <div class="callout callout-important">
+        <div class="callout-title">Beyond the Backbone: Routing in IoT</div>
+        <p>
+          Dijkstra's algorithm powers OSPF in Internet backbone networks, but routing matters for IoT too. In a wireless sensor network deployed across a factory floor or a forest, data from distant sensors must hop through intermediate nodes to reach the gateway. IoT-specific routing protocols adapt shortest-path ideas to the unique constraints of energy-limited, unreliable wireless links &mdash; where each relay transmission drains battery and the cost metric might be energy rather than delay.
+        </p>
+      </div>
+
+      <details class="chapter-quiz">
+        <summary>Check Your Understanding</summary>
+        <p class="quiz-question">In Dijkstra's algorithm applied to the network above, what is the shortest path cost from node C to node A?<br><br>Edge costs: C&ndash;A = 4, C&ndash;B = 1, C&ndash;F = 1, B&ndash;A = 1, B&ndash;E = 10, F&ndash;E = 1, F&ndash;D = 1, A&ndash;D = 6.</p>
+        <ul class="quiz-options">
+          <li>4 (direct path C &rarr; A)</li>
+          <li data-correct>2 (via B: C &rarr; B &rarr; A, cost 1 + 1 = 2)</li>
+          <li>3 (via F and D: C &rarr; F &rarr; D &rarr; A)</li>
+          <li>1 (C and A are neighbors)</li>
+        </ul>
+        <div class="quiz-answer">
+          <button class="reveal-link">Reveal Answer</button>
+          <p class="answer-text">The direct path C &rarr; A has cost 4, but the path through B is cheaper: C &rarr; B (cost 1) + B &rarr; A (cost 1) = <strong>cost 2</strong>. Dijkstra's algorithm discovers this by first visiting B (distance 1 from C), then updating A's tentative distance from 4 to 2.</p>
+        </div>
+      </details>
+
+
+      <!-- ============================================================
+           SECTION 6: The OSI Seven-Layer Model
+           ============================================================ -->
+      <h2 id="osi-model">The OSI Seven-Layer Model</h2>
+
+      <p class="lead">
+        You will sometimes encounter references to the <strong>OSI model</strong> (Open Systems
+        Interconnection), which defines <em>seven</em> layers instead of five. The OSI model was
+        developed by the International Organization for Standardization (ISO) in the 1980s as a
+        comprehensive theoretical framework for network communication. It is important to know about,
+        even though the five-layer TCP/IP model is what the Internet actually uses in practice.
+      </p>
+
+      <p>
+        The difference between the two models is straightforward: the OSI model splits the TCP/IP
+        Application layer into three separate layers. Between the Transport layer and the Application
+        layer, it adds a <strong>Session layer</strong> (responsible for establishing, managing, and
+        terminating communication sessions) and a <strong>Presentation layer</strong> (responsible for
+        data translation, encryption, and compression). In the real Internet, these functions are
+        simply handled by the application itself or by libraries it uses.
+      </p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>OSI Layer</th>
+              <th>Name</th>
+              <th>TCP/IP Equivalent</th>
+              <th>Role</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>7</td>
+              <td>Application</td>
+              <td rowspan="3" style="vertical-align: middle;"><strong>Application (Layer 5)</strong></td>
+              <td>End-user services (HTTP, SMTP)</td>
+            </tr>
+            <tr>
+              <td>6</td>
+              <td>Presentation</td>
+              <td>Data format, encryption, compression</td>
+            </tr>
+            <tr>
+              <td>5</td>
+              <td>Session</td>
+              <td>Session management, dialog control</td>
+            </tr>
+            <tr class="highlight-row">
+              <td>4</td>
+              <td>Transport</td>
+              <td><strong>Transport (Layer 4)</strong></td>
+              <td>End-to-end delivery (TCP, UDP)</td>
+            </tr>
+            <tr class="highlight-row">
+              <td>3</td>
+              <td>Network</td>
+              <td><strong>Network (Layer 3)</strong></td>
+              <td>Routing and logical addressing (IP)</td>
+            </tr>
+            <tr class="highlight-row">
+              <td>2</td>
+              <td>Data Link</td>
+              <td><strong>Data Link (Layer 2)</strong></td>
+              <td>Single-hop delivery (Ethernet, Wi-Fi)</td>
+            </tr>
+            <tr class="highlight-row">
+              <td>1</td>
+              <td>Physical</td>
+              <td><strong>Physical (Layer 1)</strong></td>
+              <td>Bit transmission on the medium</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        The OSI model is valuable as a teaching tool because it names concepts (sessions, presentation
+        encoding) that do exist in real systems, even if they are not separated into distinct protocol
+        layers in practice. When people refer to "Layer 7" in industry jargon (as in "Layer 7 load
+        balancing"), they are using OSI terminology. But when it comes to actually building and
+        debugging Internet systems, the five-layer TCP/IP model is what you will use. It reflects
+        the real architecture of the protocols that run the Internet, and that pragmatism is why it
+        became the standard.
+      </p>
+
+
+      <!-- ============================================================
+           SECTION 7: Network Tools on Linux
+           ============================================================ -->
+      <h2 id="network-tools">Network Tools on Linux</h2>
+
+      <p class="lead">
+        Theory is essential, but nothing builds intuition like seeing real packets flow through a real
+        network. Linux provides a rich toolkit for inspecting network interfaces, monitoring connections,
+        testing reachability, tracing routes, and even capturing raw packets. These are tools you will
+        use throughout this course &mdash; and throughout your career &mdash; to debug, diagnose, and
+        understand networked systems.
+      </p>
+
+      <p>
+        Let us survey the most important ones. They fall into a few natural categories: tools for
+        inspecting your own network configuration, tools for testing connectivity to remote hosts, and
+        tools for observing actual network traffic.
+      </p>
+
+      <h3>Inspecting Your Network Configuration</h3>
+
+      <div class="tools-grid">
+        <div class="tool-card">
+          <h4>ip address</h4>
+          <p>Shows all network interfaces and their IP addresses. The modern replacement for <code>ifconfig</code>.</p>
+        </div>
+        <div class="tool-card">
+          <h4>ip link</h4>
+          <p>Shows the state of network interfaces (up/down) and their MAC addresses.</p>
+        </div>
+        <div class="tool-card">
+          <h4>ifconfig</h4>
+          <p>The classic tool for viewing and configuring network interfaces. Still widely used, though officially deprecated in favor of <code>ip</code>.</p>
+        </div>
+        <div class="tool-card">
+          <h4>iwconfig</h4>
+          <p>Like <code>ifconfig</code>, but for wireless interfaces. Shows SSID, signal strength, frequency, and link quality.</p>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Network Interface Information</span>
+        </div>
+        <div class="terminal-body">
+<span class="prompt">$ </span><span class="command">ip address show eth0</span>
+<span class="output">2: eth0: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500
+    link/ether <span class="highlight">b8:27:eb:a1:2c:3f</span> brd ff:ff:ff:ff:ff:ff
+    inet <span class="highlight">192.168.1.42/24</span> brd 192.168.1.255 scope global eth0
+    inet6 <span class="highlight">fe80::ba27:ebff:fea1:2c3f/64</span> scope link</span>
+
+<span class="prompt">$ </span><span class="command">ip route show default</span>
+<span class="output">default via <span class="highlight">192.168.1.1</span> dev eth0 proto dhcp metric 100</span>
+        </div>
+      </div>
+
+      <h3>Checking Connections and Ports</h3>
+
+      <div class="tools-grid">
+        <div class="tool-card">
+          <h4>lsof -i</h4>
+          <p>Lists all open network connections and the processes using them. Essential for finding what is listening on which port.</p>
+        </div>
+        <div class="tool-card">
+          <h4>ss -ta</h4>
+          <p>Socket statistics: shows all TCP connections. Faster and more detailed than the older <code>netstat</code> command.</p>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Active Connections</span>
+        </div>
+        <div class="terminal-body">
+<span class="prompt">$ </span><span class="command">ss -ta</span>
+<span class="output">State    Recv-Q Send-Q  Local Address:Port    Peer Address:Port
+ESTAB    0      0       192.168.1.42:<span class="highlight">22</span>       192.168.1.10:52341
+ESTAB    0      0       192.168.1.42:<span class="highlight">443</span>      142.250.80.46:https
+LISTEN   0      128     0.0.0.0:<span class="highlight">5000</span>          0.0.0.0:*</span>
+
+<span class="prompt">$ </span><span class="command">lsof -i :5000</span>
+<span class="output">COMMAND  PID  USER   FD   TYPE DEVICE SIZE/OFF NODE NAME
+python3  1842 pi     4u   IPv4 28451  0t0      TCP *:<span class="highlight">5000</span> (LISTEN)</span>
+        </div>
+      </div>
+
+      <h3>Testing Connectivity</h3>
+
+      <div class="tools-grid">
+        <div class="tool-card">
+          <h4>ping</h4>
+          <p>Sends ICMP echo requests to test if a host is reachable and measures round-trip latency.</p>
+        </div>
+        <div class="tool-card">
+          <h4>host / dig</h4>
+          <p>DNS lookup tools. Resolve domain names to IP addresses and query DNS records.</p>
+        </div>
+        <div class="tool-card">
+          <h4>traceroute</h4>
+          <p>Maps the path packets take to a destination, showing every router hop along the way and the latency at each.</p>
+        </div>
+        <div class="tool-card">
+          <h4>route / ip route</h4>
+          <p>Displays and manipulates the kernel's IP routing table. Shows how your machine decides where to send packets.</p>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Tracing the Path to Google</span>
+        </div>
+        <div class="terminal-body">
+<span class="prompt">$ </span><span class="command">host google.com</span>
+<span class="output">google.com has address <span class="highlight">142.250.80.46</span>
+google.com has IPv6 address 2607:f8b0:4007:80f::200e
+google.com mail is handled by 10 smtp.google.com</span>
+
+<span class="prompt">$ </span><span class="command">ping -c 3 google.com</span>
+<span class="output">PING google.com (142.250.80.46) 56(84) bytes of data.
+64 bytes from lax17s61-in-f14.1e100.net: icmp_seq=1 ttl=117 time=<span class="highlight">4.23 ms</span>
+64 bytes from lax17s61-in-f14.1e100.net: icmp_seq=2 ttl=117 time=<span class="highlight">3.98 ms</span>
+64 bytes from lax17s61-in-f14.1e100.net: icmp_seq=3 ttl=117 time=<span class="highlight">4.11 ms</span>
+
+--- google.com ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2003ms
+rtt min/avg/max/mdev = 3.983/4.107/4.233/0.102 ms</span>
+
+<span class="prompt">$ </span><span class="command">traceroute -m 10 google.com</span>
+<span class="output"> 1  gateway (192.168.1.1)       1.204 ms  0.987 ms  0.912 ms
+ 2  10.0.0.1                    8.432 ms  7.891 ms  8.123 ms
+ 3  lag-102.ear1.LosAngeles1.Level3.net  12.45 ms  11.98 ms  12.21 ms
+ 4  ae-1-3612.ear2.LosAngeles1.Level3.net  13.67 ms  12.89 ms  13.11 ms
+ 5  142.251.49.78               4.56 ms   4.32 ms   4.45 ms
+ 6  lax17s61-in-f14.1e100.net (<span class="highlight">142.250.80.46</span>)  4.23 ms  3.98 ms  4.11 ms</span>
+        </div>
+      </div>
+
+      <p>
+        Notice how <code>traceroute</code> reveals the layered structure we have been discussing.
+        The first hop is your local gateway (your router at Layer 2/3). Then the packet enters your
+        ISP's network, passes through several routers (each one an intermediate node making a
+        Layer 3 forwarding decision), crosses between autonomous systems, and finally arrives at
+        Google's server. Each line is a router that examined the IP header, looked up the destination
+        in its routing table, and forwarded the packet one hop closer to its destination.
+      </p>
+
+      <h3>Capturing Packets</h3>
+
+      <p>
+        The most powerful network debugging tool is <code>tcpdump</code>, which captures actual packets
+        flowing through a network interface. With <code>tcpdump</code>, you can see every header at
+        every layer, verify that your application is sending what you think it is sending, and diagnose
+        subtle protocol issues that would be invisible at the application level.
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <span class="terminal-dot red"></span>
+          <span class="terminal-dot yellow"></span>
+          <span class="terminal-dot green"></span>
+          <span class="terminal-title">Packet Capture with tcpdump</span>
+        </div>
+        <div class="terminal-body">
+<span class="prompt">$ </span><span class="command">sudo tcpdump -i eth0 -c 5 port 80</span>
+<span class="output">tcpdump: verbose output suppressed, use -v for full protocol decode
+listening on eth0, link-type EN10MB (Ethernet), capture size 262144 bytes
+14:23:01.123456 IP 192.168.1.42.<span class="highlight">52341</span> > 93.184.216.34.<span class="highlight">80</span>: Flags [S], seq 1234567890
+14:23:01.145678 IP 93.184.216.34.80 > 192.168.1.42.52341: Flags [S.], seq 987654321, ack 1234567891
+14:23:01.145890 IP 192.168.1.42.52341 > 93.184.216.34.80: Flags [.], ack 987654322
+14:23:01.146012 IP 192.168.1.42.52341 > 93.184.216.34.80: Flags [P.], seq 1:75, ack 1, length 74
+14:23:01.167234 IP 93.184.216.34.80 > 192.168.1.42.52341: Flags [.], ack 75
+5 packets captured</span>
+        </div>
+      </div>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">Reading tcpdump Output</div>
+        <p>
+          In the capture above, you can see the TCP three-way handshake in action: the client sends
+          a SYN (<code>[S]</code>), the server responds with SYN-ACK (<code>[S.]</code>), and the
+          client confirms with ACK (<code>[.]</code>). The <code>[P.]</code> flag indicates a data
+          push. The numbers after each IP address are port numbers &mdash; 52341 is the client's
+          ephemeral port, and 80 is HTTP. We will explore TCP in much greater detail in the next
+          chapter.
+        </p>
+      </div>
+
+      <p>
+        These tools are not just useful for debugging &mdash; they are instruments for building intuition.
+        Every time you run <code>traceroute</code> and see your packets crossing between autonomous systems,
+        you are witnessing the routing algorithms we discussed in action. Every time you run <code>tcpdump</code>
+        and see the TCP flags, you are seeing the transport layer protocol at work. Every time you check
+        <code>ip address</code> and see both a MAC address and an IP address on the same interface, you
+        are seeing the layered architecture in practice. Theory and practice, working together.
+      </p>
+
+      <hr>
+
+      <p>
+        In this chapter, we have built a conceptual map of the Internet: its layered architecture, the
+        encapsulation process that keeps layers independent, the protocols that define the rules at each
+        level, and the routing machinery that stitches thousands of independent networks into one
+        coherent whole. This is the foundation upon which everything else in this course is built. In the
+        next chapter, we will roll up our sleeves and write actual code that communicates over this
+        architecture &mdash; building TCP and UDP clients and servers using the Berkeley Socket API.
+      </p>
+
+      <div class="callout callout-note">
+        <div class="callout-title">Chapter Recap</div>
+        <p>After completing this chapter, you should be able to:</p>
+        <ul>
+          <li>Name the five layers of the Internet model and give a protocol example at each layer</li>
+          <li>Draw the encapsulation diagram showing headers added at each layer</li>
+          <li>Explain how routers forward packets using longest-prefix matching on routing tables</li>
+          <li>Distinguish between interior (OSPF) and exterior (BGP) routing protocols</li>
+          <li>Run Dijkstra's algorithm on a small network graph and build the resulting routing table</li>
+          <li>Use network diagnostic tools like <code>ping</code>, <code>traceroute</code>, and <code>nslookup</code></li>
+        </ul>
+      </div>
+
+      <nav class="chapter-nav">
+        <a href="ch3-python-essentials.html" class="chapter-nav-link prev">
+          <span class="chapter-nav-label">Previous</span>
+          <span class="chapter-nav-title">Programming with Python</span>
+        </a>
+        <a href="ch5-communicating-over-networks.html" class="chapter-nav-link next">
+          <span class="chapter-nav-label">Next Chapter</span>
+          <span class="chapter-nav-title">Communicating Over Networks</span>
+        </a>
+      </nav>
+    </article>
+  </div>
+
+  <footer class="site-footer">
+    <p>
+      <strong>The Internet of Things</strong> &middot; &copy; Bhaskar Krishnamachari, 2026
+    </p>
+  </footer>
+
+  <script src="../js/book-diagrams.js"></script>
+  <script src="../js/main.js"></script>
+</body>
+</html>
