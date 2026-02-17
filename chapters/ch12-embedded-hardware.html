@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -36,7 +36,6 @@
         <li><a href="#concurrency-and-threads">Concurrency &amp; Threads</a></li>
         <li><a href="#thread-synchronization">Thread Synchronization</a></li>
         <li><a href="#inter-chip-communication">Inter-Chip Serial Communication</a></li>
-        <li><a href="#motors-and-actuators">Motors &amp; Actuators</a></li>
         <li><a href="#putting-it-together">Putting It All Together</a></li>
         <li><a href="#looking-ahead">Looking Ahead</a></li>
       </ul>
@@ -49,7 +48,6 @@
         <h1>Embedded Hardware &amp; Concurrency</h1>
         <p class="chapter-subtitle">From processors and memory to real-time operating systems and concurrency &mdash; understanding the embedded hardware that powers IoT devices.</p>
         <div class="chapter-meta">
-          <span>Based on Lectures 14&ndash;15</span>
           <span>~22 min read</span>
         </div>
       </div>
@@ -123,7 +121,7 @@
 <aside class="margin-note" id="note-arm">Advanced RISC Machines &mdash; a company that designs processor architectures sold as IP to chip manufacturers. ARM processors dominate mobile and embedded computing due to their power efficiency.</aside>
 
       <p>
-        ARM organizes its processor designs into families, each optimized for a different class of application. The <strong>Cortex-A</strong> (Application) family targets high-performance devices running full operating systems &mdash; your smartphone, smart TV, or IoT gateway. The <strong>Cortex-R</strong> (Real-time) family is built for applications where predictable timing is critical, such as automotive braking systems and powertrain controllers. And the <strong>Cortex-M</strong> (Microcontroller) family &mdash; the one most relevant to IoT &mdash; is designed for cost-sensitive, deterministic applications like smart sensors, automotive body electronics, and the kind of embedded devices we build in this course.
+        ARM organizes its processor designs into families, each optimized for a different class of application. The <strong>Cortex-A</strong> (Application) family targets high-performance devices running full operating systems &mdash; your smartphone, smart TV, or IoT gateway. The <strong>Cortex-R</strong> (Real-time) family is built for applications where predictable timing is critical, such as automotive braking systems and powertrain controllers. And the <strong>Cortex-M</strong> (Microcontroller) family &mdash; the one most relevant to IoT &mdash; is designed for cost-sensitive, deterministic applications like smart sensors, automotive body electronics, and the kind of embedded devices we build in this book.
       </p>
 
       <p>
@@ -591,90 +589,7 @@ void app_main() {
       </p>
 
       <!-- ============================================================
-           Section 7: Motors & Actuators
-           ============================================================ -->
-      <h2 id="motors-and-actuators">Motors &amp; Actuators</h2>
-
-      <p class="lead">
-        Sensors let IoT devices perceive the world; <strong>actuators</strong> let them change it. An actuator takes a digital signal and produces a physical effect &mdash; motion, heat, light, sound. Among the most important actuators are motors, and understanding the different types of motors is essential for anyone building IoT devices that interact with the physical world, from robotic arms to smart blinds to delivery drones.
-      </p>
-
-      <p>
-        The simplest motor is the <strong>brushed DC motor</strong>. Inside, a mechanical commutator and carbon brushes switch current through coils on a rotating armature. The coil experiences a downward force on one side and an upward force on the other, creating rotation. Multiple coils on different commutator segments ensure steady torque throughout each revolution. The torque is proportional to the armature current, and the speed is roughly proportional to the applied voltage. The downside of brushed motors is mechanical wear: the brushes rub against the commutator, generating friction, heat, and carbon dust. They eventually wear out.
-      </p>
-
-      <p>
-        Controlling a brushed DC motor requires an <strong>H-bridge</strong> &mdash; a circuit configuration using four transistor switches arranged in an H pattern. By activating different pairs of switches, you control which direction current flows through the motor: close the top-left and bottom-right switches for forward, close the top-right and bottom-left switches for reverse. Adding <strong>PWM</strong> (pulse-width modulation) to the H-bridge gives you speed control: by rapidly switching the motor on and off at different duty cycles, you control the average power delivered. A 50% duty cycle delivers half the average voltage, giving roughly half speed. The H-bridge is one of the most fundamental circuits in embedded hardware, and dedicated H-bridge ICs like the L293D and L298N make it easy to drive motors from a microcontroller.
-      </p>
-
-      <p>
-        <strong>Brushless DC motors (BLDC)</strong> eliminate the wear problem by moving the magnets to the rotor and keeping the current-carrying windings on the stationary stator. Since there are no brushes, there is no friction-related wear and tear. Commutation is achieved electronically rather than mechanically: an Electronic Speed Controller (ESC) switches the phase currents based on rotor position. BLDC motors are more efficient and longer-lasting than brushed motors, but they are more complex and expensive to control. Outrunner configurations create more torque at lower speeds, while inrunner configurations spin faster. You will find BLDC motors in drones, electric vehicles, hard drives, and industrial actuators.
-      </p>
-
-      <p>
-        <strong>Stepper motors</strong> occupy a completely different niche. Instead of continuous rotation, a stepper motor advances in discrete angular steps &mdash; typically 1.8 degrees per step, or 200 steps per full revolution. Each electrical pulse energizes the next stator phase, pulling the toothed rotor into its next stable position. This makes stepper motors exceptional for precise positioning, start-stop motion, and very low speeds. They provide strong <strong>holding torque</strong> at zero speed (they resist being moved when energized), which is why 3D printers and CNC machines rely on them. The trade-offs are that steppers lose torque at higher speeds, run warm at standstill (because current flows even when not moving), and are noisier and less efficient than BLDC motors.
-      </p>
-
-      <p>
-        <strong>Servo motors</strong> combine a motor (brushed or BLDC), a feedback sensor (encoder or potentiometer), and a controller into a closed-loop system that can precisely regulate position, velocity, or torque. The controller uses algorithms like PID (Proportional-Integral-Derivative) and FOC (Field-Oriented Control) to drive the motor to a commanded angle or speed and hold it there even under varying loads. Servos excel at smooth motion, fast transients, and precise positioning, making them the standard choice for robotic arms, gimbal stabilizers, and industrial automation. Their disadvantage is cost and complexity: they require tuning, and the motor's inertia must be matched to the load.
-      </p>
-
-      <div class="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>Motor Type</th>
-              <th>Mechanism</th>
-              <th>Strengths</th>
-              <th>Applications</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Brushed DC</td>
-              <td>Mechanical commutation</td>
-              <td>Simple, cheap, easy control</td>
-              <td>Robots, toys, fans, pumps</td>
-            </tr>
-            <tr>
-              <td>BLDC</td>
-              <td>Electronic commutation (ESC)</td>
-              <td>No wear, efficient, long life</td>
-              <td>Drones, EVs, hard drives</td>
-            </tr>
-            <tr>
-              <td>Stepper</td>
-              <td>Discrete step advancement</td>
-              <td>Precise positioning, holding torque</td>
-              <td>3D printers, CNC, cameras</td>
-            </tr>
-            <tr>
-              <td>Servo</td>
-              <td>Closed-loop (PID/FOC)</td>
-              <td>Smooth motion, precise control</td>
-              <td>Robotic arms, gimbals</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <details class="chapter-quiz">
-        <summary>Check Your Understanding</summary>
-        <p class="quiz-question">You are designing a drone that needs efficient, long-lasting motors with no mechanical wear. Which motor type is the best choice?</p>
-        <ul class="quiz-options">
-          <li>Brushed DC &mdash; simplest and cheapest</li>
-          <li data-correct>BLDC (Brushless DC) &mdash; no brush wear, efficient, used in drones</li>
-          <li>Stepper &mdash; precise positioning at each step</li>
-          <li>Servo &mdash; best for closed-loop position control</li>
-        </ul>
-        <div class="quiz-answer">
-          <button class="reveal-link">Reveal Answer</button>
-          <p class="answer-text"><strong>BLDC motors</strong> are the standard choice for drones. They eliminate mechanical brush wear, provide high efficiency and long life, and can be precisely controlled with an Electronic Speed Controller (ESC). Stepper motors lack the continuous high-speed rotation needed for propellers, and servos add unnecessary complexity for a propulsion application.</p>
-        </div>
-      </details>
-
-      <!-- ============================================================
-           Section 8: Putting It All Together
+           Section 7: Putting It All Together
            ============================================================ -->
       <h2 id="putting-it-together">Putting It All Together</h2>
 
@@ -792,12 +707,12 @@ asyncio.run(main())</code></pre>
       </details>
 
       <!-- ============================================================
-           Section 9: Looking Ahead
+           Section 8: Looking Ahead
            ============================================================ -->
       <h2 id="looking-ahead">Looking Ahead</h2>
 
       <p class="lead">
-        In this chapter, we have journeyed deep into the hardware and software that gives an IoT device its capabilities. We started with the System-on-Chip &mdash; the remarkable integration of processors, memory, radios, and peripherals onto a single piece of silicon. We explored the ARM architecture that powers most embedded devices and the ESP32 platform that has made capable IoT development accessible to everyone. We learned how embedded operating systems like FreeRTOS transform a microcontroller into a multitasking system, and we confronted the challenges of concurrent programming: race conditions, mutexes, semaphores, queues, and deadlocks. We examined the serial communication protocols that let chips talk to each other on a circuit board, and we surveyed the motor types that let IoT devices act on the physical world.
+        In this chapter, we have journeyed deep into the hardware and software that gives an IoT device its capabilities. We started with the System-on-Chip &mdash; the remarkable integration of processors, memory, radios, and peripherals onto a single piece of silicon. We explored the ARM architecture that powers most embedded devices and the ESP32 platform that has made capable IoT development accessible to everyone. We learned how embedded operating systems like FreeRTOS transform a microcontroller into a multitasking system, and we confronted the challenges of concurrent programming: race conditions, mutexes, semaphores, queues, and deadlocks. We examined the serial communication protocols that let chips talk to each other on a circuit board, and we integrated these software-hardware foundations into a complete multitasking IoT design workflow.
       </p>
 
       <p>
@@ -845,3 +760,4 @@ asyncio.run(main())</code></pre>
   <script src="../js/main.js"></script>
 </body>
 </html>
+

@@ -50,7 +50,6 @@
         <h1>Sensors, ADC &amp; Actuators</h1>
         <p class="chapter-subtitle">How IoT devices perceive the physical world through sensors, convert analog signals to digital data, and act upon their environment through actuators.</p>
         <div class="chapter-meta">
-          <span>Based on Lectures 12&ndash;13</span>
           <span>~25 min read</span>
         </div>
       </div>
@@ -189,35 +188,10 @@
 
       <div class="diagram-container">
         <script>
-          document.currentScript.parentElement.innerHTML += BookDiagrams.createWaveformDiagram([
-            { time: 0.0, value: 0.0 },
-            { time: 0.04, value: 0.0 },
-            { time: 0.08, value: 0.15 },
-            { time: 0.12, value: 0.25 },
-            { time: 0.16, value: 0.15 },
-            { time: 0.20, value: 0.0 },
-            { time: 0.28, value: -0.05 },
-            { time: 0.32, value: -0.1 },
-            { time: 0.34, value: 0.8 },
-            { time: 0.36, value: 1.0 },
-            { time: 0.38, value: -0.3 },
-            { time: 0.42, value: 0.0 },
-            { time: 0.48, value: 0.0 },
-            { time: 0.56, value: 0.2 },
-            { time: 0.60, value: 0.3 },
-            { time: 0.64, value: 0.2 },
-            { time: 0.68, value: 0.05 },
-            { time: 0.72, value: 0.0 },
-            { time: 0.80, value: 0.0 }
-          ], {
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createEcgWaveformDiagram({
             title: 'ECG Waveform: P-QRS-T Complex',
-            xLabel: 'Time (seconds)',
-            yLabel: 'Voltage (mV)',
-            annotations: [
-              { time: 0.12, label: 'P' },
-              { time: 0.36, label: 'QRS' },
-              { time: 0.60, label: 'T' }
-            ]
+            width: 620,
+            height: 280
           });
         </script>
         <figcaption>Figure 11.3 &mdash; The ECG waveform showing the P wave (atrial contraction), QRS complex (ventricular depolarization), and T wave (ventricular repolarization). Each component provides diagnostic information about cardiac function.</figcaption>
@@ -254,7 +228,7 @@ try:
         )) - 273.15
 
         timestamp = time.strftime("%H:%M:%S")
-        print(f"{timestamp:>8}  {light:>8}  {temp_c:>9.1f}°C")
+        print(f"{timestamp:>8}  {light:>8}  {temp_c:>9.1f}&deg;C")
         time.sleep(2)
 except KeyboardInterrupt:
     print("\nStopped.")</code></pre>
@@ -524,6 +498,10 @@ except KeyboardInterrupt:
         <figcaption>Figure 11.7 &mdash; Common motor and actuator types used in IoT systems, comparing their motion characteristics, precision, and typical applications.</figcaption>
       </div>
 
+      <p>
+        In practical IoT hardware design, motor selection is a system-level decision rather than a component-level checkbox. A low-cost brushed DC motor plus an H-bridge can be ideal for simple pumps or fans. BLDC motors are preferred when efficiency and lifetime matter most, such as drone propulsion or continuously running equipment. Stepper motors are preferred when repeatable positioning and holding torque dominate. Servos are preferred when you need closed-loop tracking of commanded position or speed under changing load. Matching the actuator to the control objective is what turns a functional prototype into a robust deployed system.
+      </p>
+
       <!-- ============================================================
            Section 9: The Complete Picture
            ============================================================ -->
@@ -616,7 +594,7 @@ except KeyboardInterrupt:
           <div class="output">Published: {"sensor_id": "room-42", "temperature_c": 23.4, "light_raw": 512, "timestamp": 1700000000}</div>
           <div class="output">Published: {"sensor_id": "room-42", "temperature_c": 23.5, "light_raw": 498, "timestamp": 1700000005}</div>
           <div class="output">Published: {"sensor_id": "room-42", "temperature_c": 23.6, "light_raw": 523, "timestamp": 1700000010}</div>
-          <div class="output"><span class="highlight">The full pipeline: sensor → ADC → processing → MQTT → cloud</span></div>
+          <div class="output"><span class="highlight">The full pipeline: sensor &rarr; ADC &rarr; processing &rarr; MQTT &rarr; cloud</span></div>
         </div>
       </div>
 
@@ -679,3 +657,4 @@ except KeyboardInterrupt:
   <script src="../js/main.js"></script>
 </body>
 </html>
+

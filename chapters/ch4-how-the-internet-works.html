@@ -173,7 +173,6 @@
         <h1>How the Internet Works</h1>
         <p class="chapter-subtitle">The five-layer model, packet encapsulation, and the elegant architecture that connects billions of devices.</p>
         <div class="chapter-meta">
-          <span>Based on Lectures 4 &amp; 5</span>
           <span>~22 min read</span>
         </div>
       </div>
@@ -608,10 +607,10 @@
         <summary>Check Your Understanding</summary>
         <p class="quiz-question">When a web browser sends an HTTP request, what is the correct order of encapsulation from top to bottom?</p>
         <ul class="quiz-options">
-          <li>Ethernet Frame → IP Packet → TCP Segment → HTTP Data</li>
-          <li>HTTP Data → IP Packet → TCP Segment → Ethernet Frame</li>
-          <li data-correct>HTTP Data → TCP Segment → IP Packet → Ethernet Frame</li>
-          <li>TCP Segment → HTTP Data → Ethernet Frame → IP Packet</li>
+          <li>Ethernet Frame â†’ IP Packet â†’ TCP Segment â†’ HTTP Data</li>
+          <li>HTTP Data â†’ IP Packet â†’ TCP Segment â†’ Ethernet Frame</li>
+          <li data-correct>HTTP Data â†’ TCP Segment â†’ IP Packet â†’ Ethernet Frame</li>
+          <li>TCP Segment â†’ HTTP Data â†’ Ethernet Frame â†’ IP Packet</li>
         </ul>
         <div class="quiz-answer">
           <button class="reveal-link">Reveal Answer</button>
@@ -670,7 +669,7 @@
             { title: 'Protocol-Layer Mapping Matrix' }
           );
         </script>
-        <figcaption>Figure 4.1 — Mapping protocols, data units, and devices to each network layer.</figcaption>
+        <figcaption>Figure 4.1 &mdash; Mapping protocols, data units, and devices to each network layer.</figcaption>
       </div>
 
       <p>
@@ -750,7 +749,7 @@
             { title: 'Packet Journey Through the Network' }
           );
         </script>
-        <figcaption>Figure 4.2 — A packet's journey from client to server through intermediate routers.</figcaption>
+        <figcaption>Figure 4.2 &mdash; A packet's journey from client to server through intermediate routers.</figcaption>
       </div>
 
       <h3 id="autonomous-systems">A Network of Networks</h3>
@@ -784,7 +783,7 @@
             { label: 'AS 3 (Cloud)', color: '#7C3AED' }
           ], { title: 'Autonomous Systems Topology', direction: 'horizontal', boxWidth: 110 });
         </script>
-        <figcaption>Figure 4.3 — Autonomous Systems connect at Internet Exchange Points (IXPs) to route traffic.</figcaption>
+        <figcaption>Figure 4.3 &mdash; Autonomous Systems connect at Internet Exchange Points (IXPs) to route traffic.</figcaption>
       </div>
 
       <div class="callout callout-history">
@@ -1044,7 +1043,7 @@ def dijkstra(G, s):
         Theory is essential, but nothing builds intuition like seeing real packets flow through a real
         network. Linux provides a rich toolkit for inspecting network interfaces, monitoring connections,
         testing reachability, tracing routes, and even capturing raw packets. These are tools you will
-        use throughout this course &mdash; and throughout your career &mdash; to debug, diagnose, and
+        use throughout your IoT work &mdash; and throughout your career &mdash; to debug, diagnose, and
         understand networked systems.
       </p>
 
@@ -1246,9 +1245,17 @@ listening on eth0, link-type EN10MB (Ethernet), capture size 262144 bytes
         In this chapter, we have built a conceptual map of the Internet: its layered architecture, the
         encapsulation process that keeps layers independent, the protocols that define the rules at each
         level, and the routing machinery that stitches thousands of independent networks into one
-        coherent whole. This is the foundation upon which everything else in this course is built. In the
+        coherent whole. This is the foundation upon which everything else in this book is built. In the
         next chapter, we will roll up our sleeves and write actual code that communicates over this
         architecture &mdash; building TCP and UDP clients and servers using the Berkeley Socket API.
+      </p>
+
+      <p>
+        For deeper study, see the classic texts listed in the
+        <a href="ch18-bibliography.html#chapter-4">Chapter 4 bibliography</a>:
+        <a href="ch18-bibliography.html#ch4-kurose-ross">Kurose and Ross</a>,
+        <a href="ch18-bibliography.html#ch4-stallings">Stallings</a>, and
+        <a href="ch18-bibliography.html#ch4-peterson-davie">Peterson and Davie</a>.
       </p>
 
       <div class="callout callout-note">
@@ -1286,3 +1293,4 @@ listening on eth0, link-type EN10MB (Ethernet), capture size 262144 bytes
   <script src="../js/main.js"></script>
 </body>
 </html>
+

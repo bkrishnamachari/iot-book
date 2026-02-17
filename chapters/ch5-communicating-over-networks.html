@@ -43,7 +43,6 @@
         <h1>Communicating Over Networks</h1>
         <p class="chapter-subtitle">From transport protocols to socket programming &mdash; how applications actually send and receive data across the Internet, and how you can build networked programs from scratch.</p>
         <div class="chapter-meta">
-          <span>Based on Lecture 5</span>
           <span>~20 min read</span>
         </div>
       </div>
@@ -269,10 +268,10 @@
         <summary>Check Your Understanding</summary>
         <p class="quiz-question">You're building a live video streaming application where occasional dropped frames are acceptable but low latency is critical. Which transport protocol should you use?</p>
         <ul class="quiz-options">
-          <li>TCP — because it guarantees delivery of every frame</li>
-          <li data-correct>UDP — because it prioritizes speed over guaranteed delivery</li>
-          <li>HTTP — because it's the standard web protocol</li>
-          <li>ICMP — because it's used for real-time messaging</li>
+          <li>TCP &mdash; because it guarantees delivery of every frame</li>
+          <li data-correct>UDP &mdash; because it prioritizes speed over guaranteed delivery</li>
+          <li>HTTP &mdash; because it's the standard web protocol</li>
+          <li>ICMP &mdash; because it's used for real-time messaging</li>
         </ul>
         <div class="quiz-answer">
           <button class="reveal-link">Reveal Answer</button>
@@ -417,26 +416,12 @@ sock.close()</code></pre>
             { title: 'TCP Socket API Call Sequence' }
           );
         </script>
-        <figcaption>Figure 5.1 — The TCP socket API lifecycle: server binds and listens, client connects, data flows, both close.</figcaption>
+        <figcaption>Figure 5.1 &mdash; The TCP socket API lifecycle: server binds and listens, client connects, data flows, both close.</figcaption>
       </div>
 
       <p>
         The pattern of <code>listen</code>, <code>accept</code>, and <code>connect</code> is the backbone of virtually every client-server application on the Internet. Web servers, email servers, database servers, SSH daemons &mdash; they all follow this same fundamental dance. Understanding the Socket API is not just an academic exercise; it is the foundation on which the entire networked world is built.
       </p>
-
-      <div class="diagram-container">
-        <script>
-          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
-            { label: 'CLOSED', color: '#7C3AED' },
-            { label: 'LISTEN', color: 'var(--accent-gold)' },
-            { label: 'SYN_RCVD', color: 'var(--accent-cardinal)' },
-            { label: 'ESTABLISHED', color: 'var(--accent-teal)' },
-            { label: 'FIN_WAIT', color: 'var(--accent-gold)' },
-            { label: 'CLOSED', color: '#7C3AED' }
-          ], { title: 'TCP Connection States', direction: 'horizontal', boxWidth: 110 });
-        </script>
-        <figcaption>Figure 5.2 — Simplified TCP state machine: from CLOSED through the three-way handshake to ESTABLISHED and back.</figcaption>
-      </div>
 
       <details class="chapter-quiz">
         <summary>Check Your Understanding</summary>
@@ -608,6 +593,23 @@ Content-Type: text/html; charset=UTF-8
         Let us break this down. The <code>while true; do ... done</code> loop makes the server restart after each connection, since plain netcat exits after serving a single client. The <code>cat header.http index.html</code> command concatenates the HTTP header and the HTML body into a single stream. The pipe (<code>|</code>) sends that stream to <code>nc -l 8000</code>, which listens on port 8000 and writes the stream to whichever client connects. The result? A real, working HTTP server.
       </p>
 
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram(
+            [
+              { label: 'Browser GET', color: 'var(--accent-cardinal)' },
+              { label: 'TCP Socket', color: 'var(--accent-teal)' },
+              { label: 'Parse HTTP', color: 'var(--accent-gold)' },
+              { label: 'Build Response', color: '#7C3AED' },
+              { label: 'Send Bytes', color: 'var(--accent-teal)' },
+              { label: 'Render Page', color: 'var(--accent-cardinal)' }
+            ],
+            { title: 'HTTP Request Lifecycle: Browser to netcat Server and Back', boxWidth: 108, arrowLen: 24 }
+          );
+        </script>
+        <figcaption>Figure 5.2 &mdash; Request lifecycle for the netcat web server: the browser sends a GET request, the server accepts the socket connection, parses HTTP, assembles headers plus body, sends the response bytes, and the browser renders the page.</figcaption>
+      </div>
+
       <h3>Testing Your Server</h3>
 
       <p>
@@ -678,7 +680,7 @@ Content-Type: text/html; charset=UTF-8
       <h2 id="linux-http-tools">Linux HTTP Tools</h2>
 
       <p class="lead">
-        Building a web server from <code>cat</code> and <code>netcat</code> is a wonderful exercise for understanding HTTP, but it is not how you will build production systems. Linux provides a rich ecosystem of tools for working with HTTP, ranging from simple command-line utilities for making requests to full-featured web frameworks for building servers. Let us survey the tools you will use most often in this course and beyond.
+        Building a web server from <code>cat</code> and <code>netcat</code> is a wonderful exercise for understanding HTTP, but it is not how you will build production systems. Linux provides a rich ecosystem of tools for working with HTTP, ranging from simple command-line utilities for making requests to full-featured web frameworks for building servers. Let us survey the tools you will use most often in this book and beyond.
       </p>
 
       <h3>curl and wget: Making HTTP Requests</h3>
@@ -769,7 +771,7 @@ if __name__ == '__main__':
       </div>
 
       <p>
-        Flask will become one of your primary tools in this course. You will use it to build REST APIs that your IoT devices can communicate with, to serve dashboards that visualize sensor data, and to create the server-side components of distributed systems. We will explore Flask in much greater depth in the next chapter, when we discuss web services and APIs.
+        Flask will become one of your primary tools in this book. You will use it to build REST APIs that your IoT devices can communicate with, to serve dashboards that visualize sensor data, and to create the server-side components of distributed systems. We will explore Flask in much greater depth in the next chapter, when we discuss web services and APIs.
       </p>
 
       <div class="callout callout-tip">
@@ -816,3 +818,4 @@ if __name__ == '__main__':
   <script src="../js/main.js"></script>
 </body>
 </html>
+

@@ -50,7 +50,6 @@
         <h1>Distributed Computing</h1>
         <p class="chapter-subtitle">From cloud data centers to edge devices: how computation is distributed, containerized, orchestrated, and scheduled across the infrastructure that powers the Internet of Things.</p>
         <div class="chapter-meta">
-          <span>Based on Lectures 22&ndash;23</span>
           <span>~22 min read</span>
         </div>
       </div>
@@ -628,7 +627,7 @@ Result: Processing locally is 7x faster!
       <h3 id="heft-algorithm">The HEFT Algorithm</h3>
 
       <p>
-        For complex applications with many interdependent tasks and heterogeneous computing resources, finding the optimal task placement is an NP-hard problem &mdash; there is no known algorithm that can solve it efficiently in all cases. However, heuristic algorithms can find good (if not always optimal) solutions in reasonable time. The most widely used heuristic for this problem is the <strong>Heterogeneous Earliest Finish Time (HEFT)</strong> algorithm, developed by Topcuoglu, Hariri, and Wu in 2002.
+        For complex applications with many interdependent tasks and heterogeneous computing resources, finding the optimal task placement is an NP-hard problem &mdash; there is no known algorithm that can solve it efficiently in all cases. However, heuristic algorithms can find good (if not always optimal) solutions in reasonable time. The most widely used heuristic for this problem is the <strong>Heterogeneous Earliest Finish Time (HEFT)</strong> algorithm, developed by Topcuoglu, Hariri, and Wu in 2002 (see bibliography entry <a href="ch18-bibliography.html#ch16-heft-2002">[Ch16-HEFT]</a>).
       </p>
 
       <p>
@@ -640,17 +639,93 @@ Result: Processing locally is 7x faster!
       </p>
 
       <p>
-        To illustrate the HEFT algorithm concretely, imagine a simple three-task pipeline: Task A (data ingestion, 5 million instructions) feeds into Task B (feature extraction, 20 million instructions, needs 2 MB from A) and Task C (aggregation, 10 million instructions, needs 500 KB from A). Tasks B and C are independent and can run in parallel, but a final Task D (reporting, 5 million instructions) needs results from both B (1 MB) and C (200 KB). HEFT would calculate the upward rank of each task, schedule the highest-priority task first (likely B, due to its heavy computation and downstream dependencies), assign each task to the processor that minimizes its earliest finish time, and produce a schedule that exploits parallelism while respecting data dependencies. The beauty of HEFT is that it handles heterogeneous processors naturally &mdash; a fast cloud GPU might get the computationally intensive Task B while a local edge device handles the lighter Task C.
+        To illustrate the HEFT algorithm concretely, imagine a simple four-task pipeline: Task A (data ingestion, 5 million instructions) feeds into Task B (feature extraction, 20 million instructions, needs 2 MB from A) and Task C (aggregation, 10 million instructions, needs 500 KB from A). Tasks B and C are independent and can run in parallel, but a final Task D (reporting, 5 million instructions) needs results from both B (1 MB) and C (200 KB). HEFT computes upward ranks first, then schedules tasks in priority order to minimize each task's earliest finish time while respecting these dependencies.
       </p>
 
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createHeftSchedulingDiagram({
+            title: 'HEFT Scheduling: DAG Prioritization + Processor Mapping',
+            maxTime: 12
+          });
+        </script>
+        <figcaption>Figure 16.7 &mdash; A worked HEFT example in three subfigures: top, the task DAG with instruction counts and upward ranks; middle, the heterogeneous compute network and bandwidth assumptions; bottom, the resulting EST/EFT-driven schedule timeline.</figcaption>
+      </div>
+
       <p>
-        Research at USC's Autonomous Networks Research Group has produced <strong>Jupiter</strong>, a Python-based distributed computing orchestrator built on top of Docker and Kubernetes. Jupiter implements HEFT and other scheduling algorithms, and has been demonstrated on compute networks with up to 500 nodes, handling application DAGs with over 800 tasks. It has been tested on diverse testbeds including Digital Ocean cloud instances across nine cities, a local Raspberry Pi cluster, USC's ISI DCOMP testbed, and Raytheon BBN infrastructure. Jupiter's profiling components (DRUPE for resource and network profiling) continuously monitor the compute network, feeding real-time performance data to the scheduler so it can adapt to changing conditions. Its dispatch and runtime execution component, <strong>CIRCE</strong>, handles the actual deployment and execution of tasks across the compute network once the scheduler has determined the optimal placement.
+        For this concrete example, use processor speeds of Edge=1 MIPS, Cloud CPU=2.5 MIPS, and Cloud GPU=5 MIPS. Use communication rates of Edge&harr;GPU=2.0 MB/s, Edge&harr;CPU=0.5 MB/s, and CPU&harr;GPU=0.2 MB/s. With these values, the average compute costs are:
+      </p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">HEFT Rank Calculation (Worked Numbers)</span>
+        </div>
+        <pre><code>w_bar(A)= (5/1 + 5/2.5 + 5/5)/3 = 2.67
+w_bar(B)= (20/1 + 20/2.5 + 20/5)/3 = 10.67
+w_bar(C)= (10/1 + 10/2.5 + 10/5)/3 = 5.33
+w_bar(D)= (5/1 + 5/2.5 + 5/5)/3 = 2.67
+
+rank(D)=w_bar(D)=2.67
+rank(B)=w_bar(B)+c(B,D)+rank(D)=10.67+1.0+2.67=14.34
+rank(C)=w_bar(C)+c(C,D)+rank(D)=5.33+0.2+2.67=8.20
+rank(A)=w_bar(A)+max(2.0+rank(B), 0.5+rank(C))
+       =2.67+max(16.34,8.70)=19.01</code></pre>
+      </div>
+
+      <p>
+        So the priority order is A, B, C, D. In the processor-selection phase, HEFT evaluates EST (earliest start time) and EFT (earliest finish time) on each processor and picks the minimum EFT:
+      </p>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Chosen Processor</th>
+              <th>EST</th>
+              <th>EFT</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>A</td>
+              <td>Edge</td>
+              <td>0</td>
+              <td>5</td>
+              <td>Entry task, runs first</td>
+            </tr>
+            <tr>
+              <td>B</td>
+              <td>Cloud GPU</td>
+              <td>6</td>
+              <td>10</td>
+              <td>2 MB transfer from A costs 1s; GPU gives fastest compute</td>
+            </tr>
+            <tr>
+              <td>C</td>
+              <td>Cloud CPU</td>
+              <td>6</td>
+              <td>10</td>
+              <td>0.5 MB transfer from A costs 1s; CPU is sufficient</td>
+            </tr>
+            <tr>
+              <td>D</td>
+              <td>Cloud GPU</td>
+              <td>11</td>
+              <td>12</td>
+              <td>Waits for B result and 1s transfer of C result to GPU</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Research at USC's Autonomous Networks Research Group has produced <strong>Jupiter</strong>, a Python-based distributed computing orchestrator built on top of Docker and Kubernetes. Jupiter implements HEFT and other scheduling algorithms, and has been demonstrated on compute networks with up to 500 nodes, handling application DAGs with over 800 tasks. It has been tested on diverse testbeds including Digital Ocean cloud instances across nine cities, a local Raspberry Pi cluster, USC's ISI DCOMP testbed, and Raytheon BBN infrastructure. Jupiter's profiling components (DRUPE for resource and network profiling) continuously monitor the compute network, feeding real-time performance data to the scheduler so it can adapt to changing conditions. Its dispatch and runtime execution component, <strong>CIRCE</strong>, handles the actual deployment and execution of tasks across the compute network once the scheduler has determined the optimal placement. See the bibliography entries for the Jupiter architecture paper and repository: <a href="ch18-bibliography.html#ch16-jupiter-2021">[Ch16-Jupiter]</a>, <a href="ch18-bibliography.html#ch16-jupiter-github">[Ch16-Jupiter-Repo]</a>.
       </p>
 
       <div class="callout callout-history">
         <div class="callout-title">From Theory to Practice: The SAGA Scheduler</div>
         <p>
-          If you want to experiment with HEFT scheduling yourself, the SAGA (Scheduling Algorithms for Graph Applications) library, developed at USC, provides an open-source Python implementation. You can define a task graph and a compute network, then run HEFT to see how tasks are mapped to processors and what makespan is achieved. A Google Colab notebook is available for hands-on experimentation, making it easy to try different task graphs and compare scheduling strategies without installing anything locally.
+          <strong>SAGA &mdash; Scheduling Algorithms Gathered</strong> is a Python toolkit for designing, comparing, and visualizing DAG-scheduler performance on heterogeneous compute networks (dispersed computing). It ships with multiple algorithms under a common API, including classic heuristics (HEFT, CPOP), brute-force baselines, and optimizer-based approaches. See bibliography pointers here: <a href="ch18-bibliography.html#ch16-saga-github">[Ch16-SAGA-Repo]</a>, <a href="ch18-bibliography.html#ch16-pisa-2025">[Ch16-PISA]</a>.
         </p>
       </div>
 
@@ -697,7 +772,7 @@ Result: Processing locally is 7x faster!
             { title: 'HPC Cluster Architecture', tierHeight: 68, gap: 16 }
           );
         </script>
-        <figcaption>Figure 16.7 &mdash; HPC cluster architecture. Users submit jobs to a scheduler, which allocates compute nodes connected by high-speed interconnects.</figcaption>
+        <figcaption>Figure 16.8 &mdash; HPC cluster architecture. Users submit jobs to a scheduler, which allocates compute nodes connected by high-speed interconnects.</figcaption>
       </div>
 
       <p>
@@ -801,3 +876,4 @@ srun python train_sensor_model.py --epochs 100</code></pre>
   <script src="../js/main.js"></script>
 </body>
 </html>
+

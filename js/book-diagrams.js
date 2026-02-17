@@ -617,6 +617,420 @@ const BookDiagrams = (function() {
   }
 
   // ============================================================
+  // createEcgWaveformDiagram(opts)
+  // Stylized single-cycle ECG waveform with annotated P, QRS, T.
+  // ============================================================
+  function createEcgWaveformDiagram(opts = {}) {
+    const w = opts.width || 620;
+    const h = opts.height || 280;
+    const plotL = 60;
+    const plotR = w - S.pad;
+    const plotT = opts.title ? 40 : S.pad;
+    const plotB = h - 44;
+    const plotW = plotR - plotL;
+    const plotH = plotB - plotT;
+    const baselineY = plotT + plotH * 0.65;
+    const c = opts.color || S.cardinal;
+
+    function xMap(t) { return plotL + t * plotW; }
+    function yMap(v) { return baselineY - v * (plotH * 0.42); }
+
+    function gauss(t, mu, sigma, amp) {
+      const z = (t - mu) / sigma;
+      return amp * Math.exp(-(z * z));
+    }
+
+    let content = '';
+
+    if (opts.title) {
+      content += `<text x="${w / 2}" y="24" text-anchor="middle"
+        font-family="${S.font}" font-size="15" font-weight="700"
+        fill="${S.textPrimary}">${esc(opts.title)}</text>`;
+    }
+
+    // Grid.
+    for (let i = 0; i <= 8; i++) {
+      const gx = plotL + (plotW / 8) * i;
+      content += `<line x1="${gx}" y1="${plotT}" x2="${gx}" y2="${plotB}"
+        stroke="${S.borderLight}" stroke-width="1" stroke-dasharray="3 3" />`;
+    }
+    for (let i = 0; i <= 4; i++) {
+      const gy = plotT + (plotH / 4) * i;
+      content += `<line x1="${plotL}" y1="${gy}" x2="${plotR}" y2="${gy}"
+        stroke="${S.borderLight}" stroke-width="1" stroke-dasharray="3 3" />`;
+    }
+
+    // Axes.
+    content += `<line x1="${plotL}" y1="${plotT}" x2="${plotL}" y2="${plotB}"
+      stroke="${S.textMuted}" stroke-width="${S.stroke}" />`;
+    content += `<line x1="${plotL}" y1="${plotB}" x2="${plotR}" y2="${plotB}"
+      stroke="${S.textMuted}" stroke-width="${S.stroke}" />`;
+    content += `<text x="${plotL + plotW / 2}" y="${h - 8}" text-anchor="middle"
+      font-family="${S.font}" font-size="11" fill="${S.textMuted}">Time (s)</text>`;
+    content += `<text x="14" y="${plotT + plotH / 2}" text-anchor="middle"
+      font-family="${S.font}" font-size="11" fill="${S.textMuted}"
+      transform="rotate(-90,14,${plotT + plotH / 2})">Voltage (mV)</text>`;
+
+    // ECG path (single beat template).
+    const samples = 280;
+    let d = '';
+    for (let i = 0; i <= samples; i++) {
+      const t = i / samples;
+      const v =
+        gauss(t, 0.20, 0.030,  0.18) +   // P
+        gauss(t, 0.43, 0.010, -0.12) +   // Q
+        gauss(t, 0.45, 0.007,  1.05) +   // R
+        gauss(t, 0.48, 0.012, -0.30) +   // S
+        gauss(t, 0.70, 0.060,  0.34);    // T
+      const x = xMap(t);
+      const y = yMap(v);
+      d += i === 0 ? `M${x},${y}` : ` L${x},${y}`;
+    }
+
+    content += `<path d="${d}" fill="none" stroke="${c}"
+      stroke-width="${S.stroke}" stroke-linecap="round" stroke-linejoin="round" />`;
+
+    // Annotations.
+    const labels = [
+      { t: 0.20, text: 'P' },
+      { t: 0.45, text: 'QRS' },
+      { t: 0.70, text: 'T' }
+    ];
+    labels.forEach(lbl => {
+      const lx = xMap(lbl.t);
+      // Use same template value for anchor point.
+      const v =
+        gauss(lbl.t, 0.20, 0.030,  0.18) +
+        gauss(lbl.t, 0.43, 0.010, -0.12) +
+        gauss(lbl.t, 0.45, 0.007,  1.05) +
+        gauss(lbl.t, 0.48, 0.012, -0.30) +
+        gauss(lbl.t, 0.70, 0.060,  0.34);
+      const ly = yMap(v);
+      const textY = ly - 14;
+      content += `<line x1="${lx}" y1="${ly - 2}" x2="${lx}" y2="${textY + 4}"
+        stroke="${S.textMuted}" stroke-width="1.5" />`;
+      content += `<text x="${lx}" y="${textY}" text-anchor="middle"
+        font-family="${S.font}" font-size="11" font-weight="700" fill="${S.textPrimary}">
+        ${esc(lbl.text)}
+      </text>`;
+    });
+
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"
+      class="book-diagram book-ecg-waveform-diagram" role="img"
+      aria-label="${esc(opts.title || 'ECG waveform diagram')}"
+      style="width:100%;max-width:${Math.min(w, 760)}px;display:block;margin:0 auto">
+      ${content}
+    </svg>`;
+  }
+
+  // ============================================================
+  // createControlLoopBlockDiagram(opts)
+  // Classical closed-loop block diagram with explicit feedback path.
+  // ============================================================
+  function createControlLoopBlockDiagram(opts = {}) {
+    const w = opts.width || 760;
+    const h = opts.height || 300;
+    const markerId = 'clb-arrow-' + Math.random().toString(36).substr(2, 6);
+
+    const yMid = 138;
+    const setpointW = 92;
+    const blockW = 120;
+    const blockH = 52;
+
+    const xSet = 24;
+    const xSum = 170;
+    const xCtrl = 222;
+    const xAct = 372;
+    const xProc = 522;
+    const xOut = 678;
+    const yTop = yMid - blockH / 2;
+
+    let content = `<defs>${arrowMarker(markerId, S.cardinal)}</defs>`;
+
+    if (opts.title) {
+      content += `<text x="${w / 2}" y="24" text-anchor="middle"
+        font-family="${S.font}" font-size="15" font-weight="700"
+        fill="${S.textPrimary}">${esc(opts.title)}</text>`;
+    }
+
+    // Setpoint source.
+    content += `<rect x="${xSet}" y="${yTop}" width="${setpointW}" height="${blockH}"
+      rx="${S.radius}" fill="${S.teal}" />
+      <text x="${xSet + setpointW / 2}" y="${yMid + 1}" text-anchor="middle"
+      dominant-baseline="middle" fill="white" font-family="${S.font}"
+      font-size="12" font-weight="600">Setpoint</text>`;
+
+    // Summing junction.
+    content += `<circle cx="${xSum}" cy="${yMid}" r="20" fill="${S.bgSecondary}"
+      stroke="${S.cardinal}" stroke-width="${S.stroke}" />
+      <text x="${xSum - 6}" y="${yMid - 7}" text-anchor="middle"
+      font-family="${S.font}" font-size="12" font-weight="700" fill="${S.textPrimary}">+</text>
+      <text x="${xSum - 6}" y="${yMid + 13}" text-anchor="middle"
+      font-family="${S.font}" font-size="14" font-weight="700" fill="${S.textPrimary}">-</text>`;
+
+    // Blocks.
+    const blocks = [
+      { x: xCtrl, label: 'Controller', fill: S.cardinal },
+      { x: xAct, label: 'Actuator / Plant', fill: S.gold },
+      { x: xProc, label: 'Process', fill: '#2563EB' }
+    ];
+    blocks.forEach(b => {
+      content += `<rect x="${b.x}" y="${yTop}" width="${blockW}" height="${blockH}"
+        rx="${S.radius}" fill="${b.fill}" />
+        <text x="${b.x + blockW / 2}" y="${yMid + 1}" text-anchor="middle"
+        dominant-baseline="middle" fill="white" font-family="${S.font}"
+        font-size="12" font-weight="600">${esc(b.label)}</text>`;
+    });
+
+    // Main path arrows.
+    const arrows = [
+      [xSet + setpointW + 2, xSum - 22, yMid],
+      [xSum + 22, xCtrl - 4, yMid],
+      [xCtrl + blockW + 4, xAct - 4, yMid],
+      [xAct + blockW + 4, xProc - 4, yMid],
+      [xProc + blockW + 4, xOut - 4, yMid]
+    ];
+    arrows.forEach(a => {
+      content += `<line x1="${a[0]}" y1="${a[2]}" x2="${a[1]}" y2="${a[2]}"
+        stroke="${S.cardinal}" stroke-width="${S.stroke}" marker-end="url(#${markerId})"
+        stroke-linecap="round" />`;
+    });
+
+    // Output label.
+    content += `<text x="${xOut}" y="${yMid - 8}" text-anchor="middle"
+      font-family="${S.font}" font-size="11" fill="${S.textPrimary}" font-weight="600">
+      Output y(t)
+    </text>`;
+
+    // Sensor in feedback path.
+    const sensorX = 540;
+    const sensorY = 228;
+    const sensorW = 110;
+    const sensorH = 40;
+    content += `<rect x="${sensorX}" y="${sensorY - sensorH / 2}" width="${sensorW}" height="${sensorH}"
+      rx="${S.radius}" fill="#059669" />
+      <text x="${sensorX + sensorW / 2}" y="${sensorY + 1}" text-anchor="middle"
+      dominant-baseline="middle" fill="white" font-family="${S.font}" font-size="12" font-weight="600">
+      Sensor
+    </text>`;
+
+    // Feedback loop lines.
+    content += `<line x1="${xOut - 4}" y1="${yMid}" x2="${xOut - 4}" y2="${sensorY}"
+      stroke="${S.cardinal}" stroke-width="${S.stroke}" />`;
+    content += `<line x1="${xOut - 4}" y1="${sensorY}" x2="${sensorX + sensorW + 2}" y2="${sensorY}"
+      stroke="${S.cardinal}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+    content += `<line x1="${sensorX - 2}" y1="${sensorY}" x2="${xSum - 2}" y2="${sensorY}"
+      stroke="${S.cardinal}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+    content += `<line x1="${xSum}" y1="${sensorY}" x2="${xSum}" y2="${yMid + 20}"
+      stroke="${S.cardinal}" stroke-width="${S.stroke}" />`;
+
+    content += `<text x="${(sensorX + xSum) / 2}" y="${sensorY - 10}" text-anchor="middle"
+      font-family="${S.font}" font-size="11" fill="${S.textMuted}">
+      Feedback path
+    </text>`;
+    content += `<text x="${xSum + 14}" y="${yMid - 30}" text-anchor="middle"
+      font-family="${S.font}" font-size="11" fill="${S.textMuted}">
+      e(t)
+    </text>`;
+
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"
+      class="book-diagram book-control-loop-block-diagram" role="img"
+      aria-label="${esc(opts.title || 'Closed-loop control block diagram')}"
+      style="width:100%;max-width:${Math.min(w, 900)}px;display:block;margin:0 auto">
+      ${content}
+    </svg>`;
+  }
+
+  // ============================================================
+  // createPidTermsDiagram(opts)
+  // Illustrates P, I, D term paths and final summation.
+  // ============================================================
+  function createPidTermsDiagram(opts = {}) {
+    const w = opts.width || 700;
+    const h = opts.height || 300;
+    const markerId = 'pid-arrow-' + Math.random().toString(36).substr(2, 6);
+
+    const xIn = 34;
+    const xSplit = 120;
+    const xTerm = 210;
+    const termW = 220;
+    const termH = 44;
+    const yP = 72;
+    const yI = 142;
+    const yD = 212;
+    const xSum = 500;
+    const ySum = 142;
+    const xOut = 656;
+
+    let content = `<defs>${arrowMarker(markerId, S.teal)}</defs>`;
+
+    if (opts.title) {
+      content += `<text x="${w / 2}" y="24" text-anchor="middle"
+        font-family="${S.font}" font-size="15" font-weight="700"
+        fill="${S.textPrimary}">${esc(opts.title)}</text>`;
+    }
+
+    // Input and splitter.
+    content += `<text x="${xIn}" y="${ySum - 8}" font-family="${S.font}" font-size="12"
+      font-weight="700" fill="${S.textPrimary}">e(t)</text>`;
+    content += `<line x1="${xIn + 26}" y1="${ySum}" x2="${xSplit}" y2="${ySum}"
+      stroke="${S.teal}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+    content += `<circle cx="${xSplit}" cy="${ySum}" r="4" fill="${S.teal}" />`;
+
+    // Branch lines.
+    content += `<line x1="${xSplit}" y1="${ySum}" x2="${xSplit}" y2="${yP}" stroke="${S.teal}" stroke-width="${S.stroke}" />`;
+    content += `<line x1="${xSplit}" y1="${ySum}" x2="${xSplit}" y2="${yD}" stroke="${S.teal}" stroke-width="${S.stroke}" />`;
+    content += `<line x1="${xSplit}" y1="${yP}" x2="${xTerm}" y2="${yP}" stroke="${S.teal}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+    content += `<line x1="${xSplit}" y1="${yI}" x2="${xTerm}" y2="${yI}" stroke="${S.teal}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+    content += `<line x1="${xSplit}" y1="${yD}" x2="${xTerm}" y2="${yD}" stroke="${S.teal}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+
+    const terms = [
+      { y: yP, fill: S.cardinal, label: 'P term: Kp * e(t)', note: 'responds to present error' },
+      { y: yI, fill: S.gold, label: 'I term: Ki * integral e(t) dt', note: 'responds to accumulated error' },
+      { y: yD, fill: S.teal, label: 'D term: Kd * de(t)/dt', note: 'responds to error slope' }
+    ];
+    terms.forEach(t => {
+      content += `<rect x="${xTerm}" y="${t.y - termH / 2}" width="${termW}" height="${termH}"
+        rx="${S.radius}" fill="${t.fill}" />
+        <text x="${xTerm + termW / 2}" y="${t.y - 4}" text-anchor="middle"
+        font-family="${S.font}" font-size="12" font-weight="700" fill="white">${esc(t.label)}</text>
+        <text x="${xTerm + termW / 2}" y="${t.y + 12}" text-anchor="middle"
+        font-family="${S.font}" font-size="10" fill="white">${esc(t.note)}</text>`;
+      content += `<line x1="${xTerm + termW + 4}" y1="${t.y}" x2="${xSum - 22}" y2="${ySum}"
+        stroke="${S.teal}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+    });
+
+    // Summing node + output.
+    content += `<circle cx="${xSum}" cy="${ySum}" r="20" fill="${S.bgSecondary}"
+      stroke="${S.cardinal}" stroke-width="${S.stroke}" />
+      <text x="${xSum}" y="${ySum + 1}" text-anchor="middle"
+      dominant-baseline="middle" font-family="${S.font}" font-size="15" font-weight="700"
+      fill="${S.textPrimary}">sum</text>`;
+    content += `<line x1="${xSum + 22}" y1="${ySum}" x2="${xOut - 8}" y2="${ySum}"
+      stroke="${S.teal}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+    content += `<text x="${xOut - 4}" y="${ySum - 8}" text-anchor="end"
+      font-family="${S.font}" font-size="12" font-weight="700" fill="${S.textPrimary}">
+      u(t)
+    </text>`;
+
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"
+      class="book-diagram book-pid-terms-diagram" role="img"
+      aria-label="${esc(opts.title || 'PID term decomposition diagram')}"
+      style="width:100%;max-width:${Math.min(w, 900)}px;display:block;margin:0 auto">
+      ${content}
+    </svg>`;
+  }
+
+  // ============================================================
+  // createDampingResponseDiagram(opts)
+  // Step responses for underdamped, critically damped, overdamped cases.
+  // ============================================================
+  function createDampingResponseDiagram(opts = {}) {
+    const w = opts.width || 640;
+    const h = opts.height || 320;
+    const plotL = 64;
+    const plotR = w - S.pad;
+    const plotT = opts.title ? 42 : S.pad;
+    const plotB = h - 48;
+    const plotW = plotR - plotL;
+    const plotH = plotB - plotT;
+    const markerId = 'damp-arrow-' + Math.random().toString(36).substr(2, 6);
+
+    function xMap(t) { return plotL + (t / 1.2) * plotW; }
+    function yMap(v) { return plotB - v * plotH; }
+
+    function under(t) {
+      return 1 - Math.exp(-4.0 * t) * (Math.cos(10.0 * t) + 0.35 * Math.sin(10.0 * t));
+    }
+    function critical(t) {
+      return 1 - Math.exp(-6.0 * t) * (1 + 6.0 * t);
+    }
+    function over(t) {
+      return 1 - 0.55 * Math.exp(-2.0 * t) - 0.45 * Math.exp(-0.8 * t);
+    }
+
+    function curvePath(fn) {
+      const samples = 220;
+      let d = '';
+      for (let i = 0; i <= samples; i++) {
+        const t = (1.2 * i) / samples;
+        const x = xMap(t);
+        const y = yMap(fn(t));
+        d += i === 0 ? `M${x},${y}` : ` L${x},${y}`;
+      }
+      return d;
+    }
+
+    let content = `<defs>${arrowMarker(markerId, S.textMuted)}</defs>`;
+
+    if (opts.title) {
+      content += `<text x="${w / 2}" y="24" text-anchor="middle"
+        font-family="${S.font}" font-size="15" font-weight="700"
+        fill="${S.textPrimary}">${esc(opts.title)}</text>`;
+    }
+
+    // Grid.
+    for (let i = 0; i <= 6; i++) {
+      const gx = plotL + (plotW / 6) * i;
+      content += `<line x1="${gx}" y1="${plotT}" x2="${gx}" y2="${plotB}"
+        stroke="${S.borderLight}" stroke-width="1" stroke-dasharray="3 3" />`;
+    }
+    for (let i = 0; i <= 5; i++) {
+      const gy = plotT + (plotH / 5) * i;
+      content += `<line x1="${plotL}" y1="${gy}" x2="${plotR}" y2="${gy}"
+        stroke="${S.borderLight}" stroke-width="1" stroke-dasharray="3 3" />`;
+    }
+
+    // Axes.
+    content += `<line x1="${plotL}" y1="${plotT}" x2="${plotL}" y2="${plotB}"
+      stroke="${S.textMuted}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+    content += `<line x1="${plotL}" y1="${plotB}" x2="${plotR}" y2="${plotB}"
+      stroke="${S.textMuted}" stroke-width="${S.stroke}" marker-end="url(#${markerId})" />`;
+
+    // Setpoint line y=1.
+    const ySet = yMap(1.0);
+    content += `<line x1="${plotL}" y1="${ySet}" x2="${plotR}" y2="${ySet}"
+      stroke="${S.gold}" stroke-width="1.5" stroke-dasharray="6 4" />`;
+    content += `<text x="${plotR - 4}" y="${ySet - 6}" text-anchor="end"
+      font-family="${S.font}" font-size="10" fill="${S.gold}" font-weight="700">setpoint</text>`;
+
+    // Curves.
+    const cUnder = S.cardinal;
+    const cCrit = '#059669';
+    const cOver = '#2563EB';
+    content += `<path d="${curvePath(under)}" fill="none" stroke="${cUnder}" stroke-width="${S.stroke}" />`;
+    content += `<path d="${curvePath(critical)}" fill="none" stroke="${cCrit}" stroke-width="${S.stroke}" />`;
+    content += `<path d="${curvePath(over)}" fill="none" stroke="${cOver}" stroke-width="${S.stroke}" />`;
+
+    // Axis labels.
+    content += `<text x="${plotL + plotW / 2}" y="${h - 8}" text-anchor="middle"
+      font-family="${S.font}" font-size="11" fill="${S.textMuted}">Time</text>`;
+    content += `<text x="14" y="${plotT + plotH / 2}" text-anchor="middle"
+      font-family="${S.font}" font-size="11" fill="${S.textMuted}"
+      transform="rotate(-90,14,${plotT + plotH / 2})">Normalized output</text>`;
+
+    // Legend.
+    const legendY = plotT + 10;
+    const legendItems = [
+      { label: 'Underdamped', c: cUnder, x: plotL + 10 },
+      { label: 'Critically damped', c: cCrit, x: plotL + 160 },
+      { label: 'Overdamped', c: cOver, x: plotL + 350 }
+    ];
+    legendItems.forEach(item => {
+      content += `<rect x="${item.x}" y="${legendY}" width="14" height="4" rx="2" fill="${item.c}" />`;
+      content += `<text x="${item.x + 20}" y="${legendY + 5}" font-family="${S.font}"
+        font-size="10" fill="${S.textPrimary}">${esc(item.label)}</text>`;
+    });
+
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"
+      class="book-diagram book-damping-response-diagram" role="img"
+      aria-label="${esc(opts.title || 'Damping response comparison diagram')}"
+      style="width:100%;max-width:${Math.min(w, 800)}px;display:block;margin:0 auto">
+      ${content}
+    </svg>`;
+  }
+
+  // ============================================================
   // createConstellationDiagram(points, opts)
   // points: [{ i, q, label?, color? }]
   // Draws modulation constellation plots (I/Q diagram).
@@ -1320,6 +1734,242 @@ const BookDiagrams = (function() {
   }
 
   // ============================================================
+  // createHeftSchedulingDiagram(opts)
+  // Combined HEFT visualization:
+  // 1) Task DAG with instruction counts + upward ranks
+  // 2) Compute network used for communication costs
+  // 3) Processor assignment timeline (EST/EFT result)
+  // ============================================================
+  function createHeftSchedulingDiagram(opts = {}) {
+    const w = opts.width || 760;
+    const h = opts.height || 560;
+    const titleH = opts.title ? 34 : 0;
+    const panelX = S.pad;
+    const panelW = w - S.pad * 2;
+    const dagY = titleH + S.pad;
+    const dagH = 188;
+    const netY = dagY + dagH + 12;
+    const netH = 124;
+    const timelineY = netY + netH + 12;
+    const timelineH = h - timelineY - S.pad;
+    const markerId = 'heft-arrow-' + Math.random().toString(36).substr(2, 6);
+
+    const tasks = [
+      { id: 'A', instr: '5M instr', rank: 19.0, x: 0.18, y: 0.52, color: S.cardinal },
+      { id: 'B', instr: '20M instr', rank: 14.3, x: 0.47, y: 0.27, color: S.teal },
+      { id: 'C', instr: '10M instr', rank: 8.2, x: 0.47, y: 0.77, color: S.gold },
+      { id: 'D', instr: '5M instr', rank: 2.7, x: 0.76, y: 0.52, color: '#7C3AED' },
+    ];
+    const edges = [
+      { from: 'A', to: 'B', label: '2.0 MB' },
+      { from: 'A', to: 'C', label: '0.5 MB' },
+      { from: 'B', to: 'D', label: '1.0 MB' },
+      { from: 'C', to: 'D', label: '0.2 MB' },
+    ];
+    const processors = ['Edge Device', 'Cloud CPU', 'Cloud GPU'];
+    const schedule = [
+      { task: 'A', processor: 0, start: 0, end: 5 },
+      { task: 'B', processor: 2, start: 6, end: 10 },
+      { task: 'C', processor: 1, start: 6, end: 10 },
+      { task: 'D', processor: 2, start: 11, end: 12 },
+    ];
+    const maxTime = opts.maxTime || 12;
+
+    function taskById(id) {
+      return tasks.find(t => t.id === id);
+    }
+    function tx(frac) {
+      return panelX + frac * panelW;
+    }
+    function ty(frac) {
+      return dagY + frac * dagH;
+    }
+    function timelineX(time, axisL, axisW) {
+      return axisL + (time / maxTime) * axisW;
+    }
+
+    let content = `<defs>${arrowMarker(markerId, S.textMuted)}${shadowFilter('heft-shadow')}</defs>`;
+
+    if (opts.title) {
+      content += `<text x="${w / 2}" y="24" text-anchor="middle"
+        font-family="${S.font}" font-size="15" font-weight="700"
+        fill="${S.textPrimary}">${esc(opts.title)}</text>`;
+    }
+
+    // Panel 1: DAG and upward ranks.
+    content += `<rect x="${panelX}" y="${dagY}" width="${panelW}" height="${dagH}"
+      rx="${S.radius}" fill="${S.bgSecondary}" stroke="${S.borderLight}" stroke-width="1" />`;
+    content += `<text x="${panelX + 12}" y="${dagY + 18}"
+      font-family="${S.font}" font-size="12" font-weight="700"
+      fill="${S.textPrimary}">Task DAG (data edges) + Upward Ranks</text>`;
+
+    const taskW = 118;
+    const taskH = 52;
+
+    edges.forEach(edge => {
+      const a = taskById(edge.from);
+      const b = taskById(edge.to);
+      const ax = tx(a.x);
+      const ay = ty(a.y);
+      const bx = tx(b.x);
+      const by = ty(b.y);
+      const dx = bx - ax;
+      const dy = by - ay;
+      const dist = Math.max(Math.sqrt(dx * dx + dy * dy), 0.001);
+      const ux = dx / dist;
+      const uy = dy / dist;
+
+      const startX = ax + ux * (taskW * 0.48);
+      const startY = ay + uy * (taskH * 0.42);
+      const endX = bx - ux * (taskW * 0.48 + S.arrowSize);
+      const endY = by - uy * (taskH * 0.42 + S.arrowSize);
+
+      content += `<line x1="${startX}" y1="${startY}" x2="${endX}" y2="${endY}"
+        stroke="${S.textMuted}" stroke-width="${S.stroke}"
+        marker-end="url(#${markerId})" stroke-linecap="round" />`;
+
+      const mx = (startX + endX) / 2 - uy * 10;
+      const my = (startY + endY) / 2 + ux * 10 - 4;
+      content += `<text x="${mx}" y="${my}" text-anchor="middle"
+        font-family="${S.font}" font-size="10" fill="${S.textMuted}">${esc(edge.label)}</text>`;
+    });
+
+    tasks.forEach(task => {
+      const cx = tx(task.x);
+      const cy = ty(task.y);
+      const x = cx - taskW / 2;
+      const y = cy - taskH / 2;
+
+      content += `<g filter="url(#heft-shadow)">
+        <rect x="${x}" y="${y}" width="${taskW}" height="${taskH}" rx="${S.radius}"
+          fill="${task.color}" stroke="none" />
+      </g>`;
+      content += `<text x="${cx}" y="${y - 8}" text-anchor="middle"
+        font-family="${S.font}" font-size="10" font-weight="600" fill="${S.textMuted}">
+        ${esc(task.instr)}
+      </text>`;
+      content += `<text x="${cx}" y="${y + 21}" text-anchor="middle"
+        font-family="${S.font}" font-size="13" font-weight="700" fill="white">Task ${task.id}</text>`;
+      content += `<text x="${cx}" y="${y + 38}" text-anchor="middle"
+        font-family="${S.font}" font-size="10" font-weight="500" fill="rgba(255,255,255,0.9)">
+        rank\u2191 = ${task.rank.toFixed(1)}
+      </text>`;
+    });
+
+    content += `<text x="${panelX + 12}" y="${dagY + dagH - 10}"
+      font-family="${S.font}" font-size="10" fill="${S.textMuted}">
+      Higher upward rank means higher scheduling priority in HEFT.
+    </text>`;
+
+    // Panel 2: compute network (for communication costs).
+    content += `<rect x="${panelX}" y="${netY}" width="${panelW}" height="${netH}"
+      rx="${S.radius}" fill="${S.bgSecondary}" stroke="${S.borderLight}" stroke-width="1" />`;
+    content += `<text x="${panelX + 12}" y="${netY + 18}"
+      font-family="${S.font}" font-size="12" font-weight="700"
+      fill="${S.textPrimary}">Compute Network Used in the Worked Example</text>`;
+
+    const nx1 = panelX + 140;
+    const nx2 = panelX + panelW / 2;
+    const nx3 = panelX + panelW - 140;
+    const nyTop = netY + 52;
+    const nyBottom = netY + 92;
+    const nodeW = 140;
+    const nodeH = 30;
+
+    // Links.
+    content += `<line x1="${nx1 + nodeW / 2}" y1="${nyTop + nodeH / 2}" x2="${nx2 - nodeW / 2}" y2="${nyTop + nodeH / 2}"
+      stroke="${S.textMuted}" stroke-width="${S.stroke}" />`;
+    content += `<line x1="${nx2 + nodeW / 2}" y1="${nyTop + nodeH / 2}" x2="${nx3 - nodeW / 2}" y2="${nyTop + nodeH / 2}"
+      stroke="${S.textMuted}" stroke-width="${S.stroke}" />`;
+    content += `<line x1="${nx2}" y1="${nyTop + nodeH / 2 + 2}" x2="${nx2}" y2="${nyBottom - nodeH / 2 - 2}"
+      stroke="${S.textMuted}" stroke-width="${S.stroke}" />`;
+
+    content += `<text x="${(nx1 + nx2) / 2}" y="${nyTop + 11}" text-anchor="middle"
+      font-family="${S.font}" font-size="10" fill="${S.textMuted}">2.0 MB/s</text>`;
+    content += `<text x="${(nx2 + nx3) / 2}" y="${nyTop + 11}" text-anchor="middle"
+      font-family="${S.font}" font-size="10" fill="${S.textMuted}">0.2 MB/s</text>`;
+    content += `<text x="${nx2 + 8}" y="${(nyTop + nyBottom) / 2 + 4}" text-anchor="start"
+      font-family="${S.font}" font-size="10" fill="${S.textMuted}">0.5 MB/s</text>`;
+
+    function node(x, y, fill, title, subtitle) {
+      return `<rect x="${x - nodeW / 2}" y="${y - nodeH / 2}" width="${nodeW}" height="${nodeH}"
+        rx="${S.radius}" fill="${fill}" />
+        <text x="${x}" y="${y - 3}" text-anchor="middle" font-family="${S.font}" font-size="11" font-weight="700" fill="white">${esc(title)}</text>
+        <text x="${x}" y="${y + 10}" text-anchor="middle" font-family="${S.font}" font-size="10" fill="rgba(255,255,255,0.9)">${esc(subtitle)}</text>`;
+    }
+
+    content += node(nx1, nyTop + nodeH / 2, S.cardinal, 'Edge Device', '1 MIPS');
+    content += node(nx2, nyBottom, S.gold, 'Cloud CPU', '2.5 MIPS');
+    content += node(nx3, nyTop + nodeH / 2, S.teal, 'Cloud GPU', '5 MIPS');
+
+    // Panel 3: timeline.
+    content += `<rect x="${panelX}" y="${timelineY}" width="${panelW}" height="${timelineH}"
+      rx="${S.radius}" fill="${S.bgSecondary}" stroke="${S.borderLight}" stroke-width="1" />`;
+    content += `<text x="${panelX + 12}" y="${timelineY + 18}"
+      font-family="${S.font}" font-size="12" font-weight="700"
+      fill="${S.textPrimary}">Processor Assignment Timeline (Earliest Finish Time)</text>`;
+
+    const axisL = panelX + 120;
+    const axisR = panelX + panelW - 28;
+    const axisW = axisR - axisL;
+    const rowTop = timelineY + 50;
+    const rowGap = 34;
+    const barH = 20;
+
+    processors.forEach((label, i) => {
+      const y = rowTop + i * rowGap;
+      content += `<text x="${axisL - 12}" y="${y + 4}" text-anchor="end"
+        font-family="${S.font}" font-size="11" fill="${S.textPrimary}">${esc(label)}</text>`;
+      content += `<line x1="${axisL}" y1="${y}" x2="${axisR}" y2="${y}"
+        stroke="${S.borderLight}" stroke-width="1" />`;
+    });
+
+    const tickStep = maxTime <= 12 ? 3 : 4;
+    for (let t = 0; t <= maxTime; t += tickStep) {
+      const x = timelineX(t, axisL, axisW);
+      const y1 = rowTop - 16;
+      const y2 = rowTop + rowGap * (processors.length - 1) + 14;
+      content += `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"
+        stroke="${S.borderLight}" stroke-width="1" stroke-dasharray="3 3" />`;
+      content += `<text x="${x}" y="${y2 + 14}" text-anchor="middle"
+        font-family="${S.font}" font-size="10" fill="${S.textMuted}">${t}</text>`;
+    }
+    content += `<text x="${axisR}" y="${rowTop + rowGap * (processors.length - 1) + 28}"
+      text-anchor="end" font-family="${S.font}" font-size="10" fill="${S.textMuted}">
+      Time (seconds)
+    </text>`;
+
+    schedule.forEach(item => {
+      const task = taskById(item.task);
+      const x = timelineX(item.start, axisL, axisW);
+      const x2 = timelineX(item.end, axisL, axisW);
+      const y = rowTop + item.processor * rowGap - barH / 2;
+
+      content += `<rect x="${x}" y="${y}" width="${Math.max(2, x2 - x)}" height="${barH}"
+        rx="4" fill="${task.color}" stroke="none" />`;
+      content += `<text x="${(x + x2) / 2}" y="${y + barH / 2 + 1}" text-anchor="middle"
+        dominant-baseline="middle" font-family="${S.font}" font-size="10" font-weight="600"
+        fill="white">${item.task}</text>`;
+    });
+
+    const makespanX = timelineX(maxTime, axisL, axisW);
+    content += `<line x1="${makespanX}" y1="${rowTop - 16}" x2="${makespanX}"
+      y2="${rowTop + rowGap * (processors.length - 1) + 14}"
+      stroke="${S.cardinal}" stroke-width="${S.stroke}" stroke-dasharray="5 4" />`;
+    content += `<text x="${makespanX - 6}" y="${rowTop - 20}" text-anchor="end"
+      font-family="${S.font}" font-size="10" font-weight="600" fill="${S.cardinal}">
+      Makespan = ${maxTime}
+    </text>`;
+
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"
+      class="book-diagram book-heft-diagram" role="img"
+      aria-label="${esc(opts.title || 'HEFT scheduling diagram')}"
+      style="width:100%;max-width:${Math.min(w, 900)}px;display:block;margin:0 auto">
+      ${content}
+    </svg>`;
+  }
+
+  // ============================================================
   // Public API
   // ============================================================
   return {
@@ -1331,6 +1981,10 @@ const BookDiagrams = (function() {
     createTimelineDiagram,
     createMatrixDiagram,
     createWaveformDiagram,
+    createEcgWaveformDiagram,
+    createControlLoopBlockDiagram,
+    createPidTermsDiagram,
+    createDampingResponseDiagram,
     createConstellationDiagram,
     createArchitectureTierDiagram,
     createScatterPlotDiagram,
@@ -1338,6 +1992,7 @@ const BookDiagrams = (function() {
     createBarChartDiagram,
     createStateDiagram,
     createPinoutDiagram,
+    createHeftSchedulingDiagram,
   };
 
 })();

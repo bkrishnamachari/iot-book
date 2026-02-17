@@ -48,7 +48,6 @@
         <h1>Publish-Subscribe &amp; MQTT</h1>
         <p class="chapter-subtitle">How IoT devices communicate at scale: the messaging patterns and protocols that power real-time data flow.</p>
         <div class="chapter-meta">
-          <span>Based on Lecture 7</span>
           <span>~20 min read</span>
         </div>
       </div>
@@ -216,10 +215,9 @@ print(response)</code></pre>
           <line x1="419" y1="180" x2="536" y2="170" stroke="#8A8A9A" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#msgArrow)"/>
           <line x1="419" y1="210" x2="536" y2="255" stroke="#8A8A9A" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#msgArrow)"/>
 
-          <!-- Bottom annotation -->
-          <text x="340" y="350" text-anchor="middle" fill="var(--text-muted, #8A8A9A)" font-family="Inter, sans-serif" font-size="10" font-style="italic">Publishers and subscribers are fully decoupled &mdash; they communicate only through the broker</text>
         </svg>
         <div class="diagram-hint">Publishers and subscribers never communicate directly &mdash; the broker handles all message routing.</div>
+        <figcaption>Figure 7.1 &mdash; Publish-subscribe communication pattern. Publishers and subscribers remain decoupled in space and communicate only through the broker.</figcaption>
       </div>
 
       <p>
@@ -255,43 +253,6 @@ print(response)</code></pre>
         MQTT uses TCP as its transport protocol and listens on <strong>port 1883</strong> by default (or port 8883 for MQTT over TLS). The protocol is remarkably lean: the smallest possible MQTT packet is just two bytes. This efficiency is intentional &mdash; in a world where a sensor might be running on a coin-cell battery and communicating over a narrow-band cellular link, every byte counts. MQTT also supports three <span class="key-term" data-note-id="note-quality-of-service">Quality of Service</span> (QoS) levels, letting you trade reliability for performance depending on your application's needs.
       </p>
 <aside class="margin-note" id="note-quality-of-service">MQTT defines three QoS levels: 0 (at most once, fire-and-forget), 1 (at least once, with acknowledgment), and 2 (exactly once, with a four-step handshake).</aside>
-
-      <div class="diagram-container">
-        <script>
-          document.currentScript.parentElement.innerHTML += BookDiagrams.createSequenceDiagram(
-            [{ label: 'Publisher' }, { label: 'Broker' }, { label: 'Subscriber' }],
-            [
-              { from: 0, to: 1, label: 'PUBLISH (QoS 0)' },
-              { from: 1, to: 2, label: 'PUBLISH' },
-              { from: 0, to: 1, label: 'PUBLISH (QoS 1)' },
-              { from: 1, to: 0, label: 'PUBACK' },
-              { from: 1, to: 2, label: 'PUBLISH' },
-              { from: 2, to: 1, label: 'PUBACK' },
-              { from: 0, to: 1, label: 'PUBLISH (QoS 2)' },
-              { from: 1, to: 0, label: 'PUBREC' },
-              { from: 0, to: 1, label: 'PUBREL' },
-              { from: 1, to: 0, label: 'PUBCOMP' }
-            ],
-            { title: 'MQTT QoS Level Handshakes' }
-          );
-        </script>
-        <figcaption>Figure 7.1 — MQTT QoS levels: QoS 0 (fire-and-forget), QoS 1 (at-least-once with PUBACK), QoS 2 (exactly-once with 4-step handshake).</figcaption>
-      </div>
-
-      <details class="chapter-quiz">
-        <summary>Check Your Understanding</summary>
-        <p class="quiz-question">You're building a fire alarm system where every alert must be delivered exactly once, with no duplicates. Which MQTT QoS level should you use?</p>
-        <ul class="quiz-options">
-          <li>QoS 0 — fire-and-forget for fastest delivery</li>
-          <li>QoS 1 — at-least-once delivery is sufficient</li>
-          <li data-correct>QoS 2 — exactly-once delivery prevents duplicate alarms</li>
-          <li>QoS 3 — guaranteed priority delivery</li>
-        </ul>
-        <div class="quiz-answer">
-          <button class="reveal-link">Reveal Answer</button>
-          <p class="answer-text"><strong>QoS 2</strong> guarantees exactly-once delivery through a four-step handshake (PUBLISH → PUBREC → PUBREL → PUBCOMP). For a fire alarm, QoS 0 might lose the alert, and QoS 1 might trigger duplicate alarms. QoS 2 ensures exactly one delivery. Note: QoS 3 does not exist in MQTT.</p>
-        </div>
-      </details>
 
       <h3 id="mqtt-topics">Topics and Wildcards</h3>
 
@@ -332,7 +293,7 @@ myhome/firstfloor/bedroom/light</code></pre>
             ]
           }, { title: 'MQTT Topic Hierarchy', nodeWidth: 110 });
         </script>
-        <figcaption>Figure 7.2 — MQTT topic hierarchy. Subscribe to home/+/temperature for all temperature readings, or home/# for everything.</figcaption>
+        <figcaption>Figure 7.2 &mdash; MQTT topic hierarchy. Subscribe to home/+/temperature for all temperature readings, or home/# for everything.</figcaption>
       </div>
 
       <p>
@@ -440,6 +401,60 @@ print("Payload: ", m.payload.decode())</code></pre>
         Try this yourself: open two terminal windows. In one, run the subscriber script &mdash; it will block, waiting for a message. In the other, run the publisher. The subscriber will immediately print the received message and exit. What just happened is remarkable when you think about it: two programs, potentially running on different computers anywhere on the Internet, communicated through a broker hosted by the Mosquitto project, using just three lines of code each. The topic <code>"ee250"</code> acted as the rendezvous point, and the broker at <code>test.mosquitto.org</code> on port <code>1883</code> handled all the connection management, message routing, and delivery.
       </p>
 
+      <div class="diagram-container">
+        <script>
+          const topicTreeSvg = BookDiagrams.createTreeDiagram(
+            {
+              label: 'campus',
+              color: 'var(--accent-cardinal)',
+              children: [
+                {
+                  label: 'buildingA',
+                  color: 'var(--accent-teal)',
+                  children: [
+                    { label: 'lab/temperature', color: 'var(--accent-gold)' },
+                    { label: 'lab/humidity', color: '#7C3AED' }
+                  ]
+                },
+                {
+                  label: 'buildingB',
+                  color: 'var(--accent-teal)',
+                  children: [
+                    { label: 'hall/motion', color: 'var(--accent-gold)' }
+                  ]
+                }
+              ]
+            },
+            { title: 'Topic Namespace Example', nodeWidth: 126, hGap: 20, vGap: 40 }
+          );
+
+          const routingSvg = BookDiagrams.createSequenceDiagram(
+            [
+              { label: 'Temp Sensor' },
+              { label: 'Broker' },
+              { label: 'HVAC App' },
+              { label: 'Data Logger' }
+            ],
+            [
+              { from: 0, to: 1, label: 'PUBLISH campus/buildingA/lab/temperature' },
+              { from: 1, to: 2, label: 'Forward to campus/+/lab/temperature sub' },
+              { from: 1, to: 3, label: 'Forward to campus/# archival sub' },
+              { from: 0, to: 1, label: 'PUBLISH campus/buildingA/lab/humidity' },
+              { from: 1, to: 3, label: 'Forward to campus/# archival sub' }
+            ],
+            { title: 'Broker Routing Example', actorWidth: 106, actorGap: 36, messageHeight: 36 }
+          );
+
+          document.currentScript.parentElement.innerHTML += `
+            <div style="display:grid;gap:14px">
+              ${topicTreeSvg}
+              ${routingSvg}
+            </div>
+          `;
+        </script>
+        <figcaption>Figure 7.3 &mdash; A concrete MQTT routing example: publishers write to a structured topic tree, and the broker forwards each message only to subscribers whose topic filters match.</figcaption>
+      </div>
+
       <div class="terminal">
         <div class="terminal-header">
           <span class="terminal-dot red"></span>
@@ -498,13 +513,19 @@ print("Payload: ", m.payload.decode())</code></pre>
       </blockquote>
 
       <p>
-        One compelling real-world application that emerged from the I3 ecosystem is <strong>FindMeASpot</strong>, a system for real-time parking availability in Los Angeles. By subscribing to data streams from embedded parking sensors deployed across the city, FindMeASpot could guide drivers to available parking spaces in real time, reducing the time spent circling blocks, cutting fuel consumption, and easing traffic congestion. The application did not need to deploy its own sensors &mdash; it simply subscribed to existing data streams through the I3 marketplace, demonstrating the power of a shared IoT data infrastructure.
+        One compelling vision for a real-world application from the I3 ecosystem is <strong>FindMeASpot</strong>, a system for real-time parking availability in Los Angeles. By subscribing to data streams from embedded parking sensors deployed across the city, FindMeASpot could guide drivers to available parking spaces in real time, reducing the time spent circling blocks, cutting fuel consumption, and easing traffic congestion. The envisioned application does not need to deploy its own sensors &mdash; it would simply subscribe to existing data streams through the I3 marketplace, demonstrating the power of a shared IoT data infrastructure.
       </p>
 
       <div class="callout callout-history">
-        <div class="callout-title">From Lab to Startup</div>
+        <div class="callout-title">I3 as a Case Study</div>
         <p>
-          The I3 project illustrates a pattern common in IoT research: ideas born in university labs that grow into real-world systems. Founded at USC's Autonomous Networks Research Group, I3 grew from a research prototype into a consortium involving city agencies, technology companies, and academic institutions, and eventually into a commercial entity. The technical challenge &mdash; building a scalable, secure, interoperable IoT data marketplace &mdash; drew on every layer of the stack we have studied in this course: networking, pub/sub messaging, web services, security, and data management.
+          The I3 project illustrates a pattern common in IoT research: ideas born in university labs that can grow into real-world systems. The technical challenge behind I3 &mdash; building a scalable, secure, interoperable IoT data marketplace &mdash; drew on every layer of the stack we have studied in this book: networking, pub/sub messaging, web services, security, and data management.
+        </p>
+        <p>
+          For references, see the Chapter 7 bibliography entries for the
+          <a href="ch18-bibliography.html#ch7-i3-vision-paper">I3 vision paper</a>
+          and the
+          <a href="ch18-bibliography.html#ch7-i3-core-repo">I3-Core source code repository</a>.
         </p>
       </div>
 
@@ -558,3 +579,5 @@ print("Payload: ", m.payload.decode())</code></pre>
   <script src="../js/main.js"></script>
 </body>
 </html>
+
+

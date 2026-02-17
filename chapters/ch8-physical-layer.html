@@ -49,7 +49,6 @@
         <h1>The Physical Layer</h1>
         <p class="chapter-subtitle">How bits become radio waves: the electromagnetic foundations, modulation schemes, and propagation physics that make wireless IoT possible.</p>
         <div class="chapter-meta">
-          <span>Based on Lectures 8&ndash;9</span>
           <span>~22 min read</span>
         </div>
       </div>
@@ -72,7 +71,7 @@
       <h2 id="why-wireless">Why Wireless Matters</h2>
 
       <p class="lead">
-        Everything we have built so far in this course &mdash; socket connections, HTTP requests, MQTT messages &mdash; has treated the network as a given. We plugged in a cable or connected to Wi-Fi, and data flowed. But now we must confront a question that sits at the very foundation of the Internet of Things: <strong>how do bits actually travel through the air?</strong> You cannot run an Ethernet cable to a soil moisture sensor buried in a field, or to a temperature monitor bolted to a shipping container crossing the Pacific. Wireless communication is what makes the "things" in IoT possible, and understanding its physics will reshape how you think about the capabilities and constraints of every connected device you build.
+        Everything we have built so far in this book &mdash; socket connections, HTTP requests, MQTT messages &mdash; has treated the network as a given. We plugged in a cable or connected to Wi-Fi, and data flowed. But now we must confront a question that sits at the very foundation of the Internet of Things: <strong>how do bits actually travel through the air?</strong> You cannot run an Ethernet cable to a soil moisture sensor buried in a field, or to a temperature monitor bolted to a shipping container crossing the Pacific. Wireless communication is what makes the "things" in IoT possible, and understanding its physics will reshape how you think about the capabilities and constraints of every connected device you build.
       </p>
 
       <p>
@@ -91,11 +90,11 @@
       <div class="diagram-container">
         <script>
           document.currentScript.parentElement.innerHTML += BookDiagrams.createLayerDiagram([
-            { label: 'Layer 1: Physical — Signaling of Bits', color: 'var(--accent-cardinal)', description: 'Encodes bits into electromagnetic signals for transmission over the medium.' },
-            { label: 'Layer 2: Data Link — Single-hop Delivery', color: 'var(--accent-teal)', description: 'Framing, addressing, and medium access control.' },
-            { label: 'Layer 3: Network — End-to-end Routing', color: 'var(--accent-gold)', description: 'IP addressing and routing across multiple hops.' },
-            { label: 'Layer 4: Transport — Host-to-host', color: '#7C3AED', description: 'TCP/UDP — reliable or unreliable end-to-end delivery.' },
-            { label: 'Layer 5: Application — Messages', color: '#2563EB', description: 'HTTP, MQTT, CoAP — application-level protocols.' }
+            { label: 'Layer 1: Physical - Signaling of Bits', color: 'var(--accent-cardinal)', description: 'Encodes bits into electromagnetic signals for transmission over the medium.' },
+            { label: 'Layer 2: Data Link - Single-hop Delivery', color: 'var(--accent-teal)', description: 'Framing, addressing, and medium access control.' },
+            { label: 'Layer 3: Network - End-to-end Routing', color: 'var(--accent-gold)', description: 'IP addressing and routing across multiple hops.' },
+            { label: 'Layer 4: Transport - Host-to-host', color: '#7C3AED', description: 'TCP/UDP - reliable or unreliable end-to-end delivery.' },
+            { label: 'Layer 5: Application - Messages', color: '#2563EB', description: 'HTTP, MQTT, CoAP - application-level protocols.' }
           ], { title: 'The Network Stack: Entering the Physical Layer', width: 540 });
         </script>
         <figcaption>Figure 8.1 &mdash; The five-layer network model. This chapter dives into Layer 1, where digital data is transformed into electromagnetic signals.</figcaption>
@@ -216,6 +215,75 @@
 
       <div class="diagram-container">
         <script>
+          (function () {
+            const bits = [1, 0, 1, 1];
+            const bitWidth = 90;
+            const leftPad = 56;
+            const rightPad = 18;
+            const width = leftPad + bits.length * bitWidth + rightPad;
+            const height = 240;
+            const baselines = { ask: 64, fsk: 134, psk: 204 };
+            const amplitude = 20;
+
+            function makePath(mode) {
+              const samplesPerBit = 42;
+              let path = '';
+              for (let i = 0; i < bits.length; i += 1) {
+                const bit = bits[i];
+                for (let s = 0; s < samplesPerBit; s += 1) {
+                  const t = s / (samplesPerBit - 1);
+                  const x = leftPad + i * bitWidth + t * bitWidth;
+                  let y = baselines[mode];
+                  if (mode === 'ask') {
+                    const bitAmp = bit === 1 ? amplitude : 0;
+                    y -= bitAmp * Math.sin(2 * Math.PI * 2 * t);
+                  } else if (mode === 'fsk') {
+                    const cycles = bit === 1 ? 3 : 1.5;
+                    y -= amplitude * Math.sin(2 * Math.PI * cycles * t);
+                  } else {
+                    const phase = bit === 1 ? 0 : Math.PI;
+                    y -= amplitude * Math.sin(2 * Math.PI * 2 * t + phase);
+                  }
+                  path += (i === 0 && s === 0 ? 'M' : 'L') + x.toFixed(2) + ',' + y.toFixed(2) + ' ';
+                }
+              }
+              return path.trim();
+            }
+
+            let svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="ASK, FSK, and PSK waveforms for bit sequence 1-0-1-1">';
+            svg += '<rect x="0" y="0" width="' + width + '" height="' + height + '" fill="#FFFFFF" stroke="#D0CCC2" />';
+            svg += '<text x="' + (leftPad + bits.length * bitWidth / 2) + '" y="18" font-size="12" text-anchor="middle" fill="#4A4A5A">Bit sequence: 1 0 1 1</text>';
+
+            for (let i = 0; i <= bits.length; i += 1) {
+              const x = leftPad + i * bitWidth;
+              svg += '<line x1="' + x + '" y1="24" x2="' + x + '" y2="222" stroke="#E8E5DD" />';
+              if (i < bits.length) {
+                const bitX = x + (bitWidth / 2);
+                svg += '<text x="' + bitX + '" y="34" font-size="12" text-anchor="middle" fill="#1A1A2E">' + bits[i] + '</text>';
+              }
+            }
+
+            svg += '<line x1="' + leftPad + '" y1="' + baselines.ask + '" x2="' + (leftPad + bits.length * bitWidth) + '" y2="' + baselines.ask + '" stroke="#E8E5DD" stroke-dasharray="3 3" />';
+            svg += '<line x1="' + leftPad + '" y1="' + baselines.fsk + '" x2="' + (leftPad + bits.length * bitWidth) + '" y2="' + baselines.fsk + '" stroke="#E8E5DD" stroke-dasharray="3 3" />';
+            svg += '<line x1="' + leftPad + '" y1="' + baselines.psk + '" x2="' + (leftPad + bits.length * bitWidth) + '" y2="' + baselines.psk + '" stroke="#E8E5DD" stroke-dasharray="3 3" />';
+
+            svg += '<text x="10" y="' + (baselines.ask + 4) + '" font-size="12" fill="#1A1A2E">ASK</text>';
+            svg += '<text x="10" y="' + (baselines.fsk + 4) + '" font-size="12" fill="#1A1A2E">FSK</text>';
+            svg += '<text x="10" y="' + (baselines.psk + 4) + '" font-size="12" fill="#1A1A2E">PSK</text>';
+
+            svg += '<path d="' + makePath('ask') + '" fill="none" stroke="#990000" stroke-width="2" />';
+            svg += '<path d="' + makePath('fsk') + '" fill="none" stroke="#1B6B6D" stroke-width="2" />';
+            svg += '<path d="' + makePath('psk') + '" fill="none" stroke="#C4972A" stroke-width="2" />';
+            svg += '</svg>';
+
+            document.currentScript.parentElement.insertAdjacentHTML('beforeend', svg);
+          }());
+        </script>
+        <figcaption>Figure 8.4a &mdash; A simple ASK/FSK/PSK illustration for bit sequence 1-0-1-1: ASK toggles amplitude, FSK toggles frequency, and PSK flips phase.</figcaption>
+      </div>
+
+      <div class="diagram-container">
+        <script>
           document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
             { title: 'Simple Modulation', items: [
               'ASK: varies amplitude',
@@ -236,7 +304,7 @@
             { title: 'Simple vs. Advanced Modulation Schemes', vsLabel: 'vs' }
           );
         </script>
-        <figcaption>Figure 8.4 &mdash; The fundamental trade-off in modulation design: simpler schemes are more robust in noisy conditions; advanced schemes pack more data into each symbol but require higher signal quality.</figcaption>
+        <figcaption>Figure 8.4b &mdash; The fundamental trade-off in modulation design: simpler schemes are more robust in noisy conditions; advanced schemes pack more data into each symbol but require higher signal quality.</figcaption>
       </div>
 
       <p>
@@ -397,7 +465,7 @@
           <strong>P<sub>r,dBm</sub>(d) = P<sub>t,dBm</sub> + K<sub>dB</sub> &minus; &eta; &times; 10 &times; log<sub>10</sub>(d / d<sub>0</sub>)</strong>
         </p>
         <p>
-          Here, <strong>P<sub>t,dBm</sub></strong> is the transmitted power in dBm, <strong>K<sub>dB</sub></strong> is the path loss at the reference distance d<sub>0</sub>, <strong>&eta;</strong> (eta) is the <strong>path loss exponent</strong> (typically between 1 and 4), and <strong>d<sub>0</sub></strong> is a reference distance (often 1 meter). In free space, &eta; = 2 (the inverse-square law). Indoors or in urban environments, &eta; can be 3, 4, or even higher due to absorption and multi-path effects. When plotted on a graph of P<sub>r,dBm</sub> vs. log<sub>10</sub>(d), this model produces a straight line whose slope is proportional to &eta;.
+          Here, <strong>P<sub>t,dBm</sub></strong> is the transmitted power in dBm, <strong>K<sub>dB</sub></strong> is the path loss at the reference distance d<sub>0</sub>, <strong>&eta;</strong> (eta) is the <strong>path loss exponent</strong> (typically between 1 and 4), and <strong>d<sub>0</sub></strong> is a reference distance (often 1 meter). In this model, <strong>K<sub>dB</sub> is typically non-positive (K<sub>dB</sub> &le; 0)</strong> because it represents attenuation at the reference distance. In free space, &eta; = 2 (the inverse-square law). Indoors or in urban environments, &eta; can be 3, 4, or even higher due to absorption and multi-path effects. When plotted on a graph of P<sub>r,dBm</sub> vs. log<sub>10</sub>(d), this model produces a straight line whose slope is proportional to &eta;.
         </p>
       </div>
 
@@ -413,7 +481,9 @@
       <div class="callout callout-warning">
         <div class="callout-title">Real-World Signal Measurements</div>
         <p>
-          Research by Tarrio, Bernardos, and Casar (published in <em>Sensors</em>, 2011) on real RSS (Received Signal Strength) measurements demonstrated that the log-normal fading model accurately describes indoor wireless environments, but that careful calibration of both &eta; and &sigma; is essential for applications like localization. If you are building an IoT system that relies on signal strength for distance estimation &mdash; for example, indoor positioning &mdash; you should always collect your own measurements in the target environment rather than relying on textbook values.
+          Research by Tarrio, Bernardos, and Casar (published in <em>Sensors</em>, 2011) on real RSS (Received Signal Strength) measurements demonstrated that the log-normal fading model accurately describes indoor wireless environments, but that careful calibration of both &eta; and &sigma; is essential for applications like localization. If you are building an IoT system that relies on signal strength for distance estimation &mdash; for example, indoor positioning &mdash; you should always collect your own measurements in the target environment rather than relying on textbook values. See the
+          <a href="ch18-bibliography.html#ch8-tarrio-bernardos-casar">Chapter 8 bibliography entry</a>
+          for the cited paper.
         </p>
       </div>
 
@@ -851,6 +921,17 @@ for eta_test in [2, 3, 4]:
         The physical layer gives us the ability to send signals; the link layer gives us the discipline to share the channel. Together, they form the foundation upon which everything else in the IoT networking stack is built. As we move up to the link layer, you will notice a recurring theme from this chapter: every design decision involves a trade-off. Just as the physical layer trades bits per symbol against noise robustness, the link layer will trade throughput against fairness, latency against reliability, and simplicity against efficiency. The layered model is more than a pedagogical convenience &mdash; it is a design philosophy that allows each layer to optimize for its own concerns while relying on the services of the layer below.
       </p>
 
+      <div class="callout callout-tip">
+        <div class="callout-title">Interactive Challenge: USC Coverage Planning</div>
+        <p>
+          Try the interactive USC wireless planning tool at
+          <a href="https://usc-wireless-coverage.vercel.app" target="_blank" rel="noopener">usc-wireless-coverage.vercel.app</a>.
+          Place outdoor base stations at USC and observe how placement affects area coverage. Challenge:
+          can you reach at least <strong>90% coverage</strong> without changing PHY-layer parameters, while using as few base stations as possible?
+          The current record is <strong>36</strong>; try to beat it.
+        </p>
+      </div>
+
       <div class="diagram-container">
         <script>
           document.currentScript.parentElement.innerHTML += BookDiagrams.createFlowDiagram([
@@ -902,3 +983,4 @@ for eta_test in [2, 3, 4]:
   <script src="../js/main.js"></script>
 </body>
 </html>
+

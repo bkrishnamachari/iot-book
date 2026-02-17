@@ -1325,6 +1325,11 @@ body {
   color: #8A8A9A;
 }
 
+.terminal-body span.output {
+  display: block;
+  white-space: pre-wrap;
+}
+
 .terminal-body .highlight {
   color: #FFBD2E;
 }

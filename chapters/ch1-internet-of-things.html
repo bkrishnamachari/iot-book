@@ -47,7 +47,6 @@
         <h1>The Internet of Things</h1>
         <p class="chapter-subtitle">From billions of connected devices to the layered architectures that make them work &mdash; your first look at the landscape of distributed IoT systems.</p>
         <div class="chapter-meta">
-          <span>Based on Lecture 1</span>
           <span>~20 min read</span>
         </div>
       </div>
@@ -109,7 +108,7 @@
       </p>
 
       <p>
-        And the scale is staggering. According to <a href="https://iot-analytics.com/" target="_blank" rel="noopener">IoT Analytics</a>, the number of connected IoT devices worldwide has been growing rapidly, surpassing billions of active endpoints. The IoT market continues to expand year over year, driven by falling hardware costs, improving wireless connectivity, and growing demand for data-driven automation across every industry imaginable. We are still in the early chapters of this transformation, and the engineers who understand the full stack &mdash; from the physical layer to the cloud &mdash; will be the ones who shape it.
+        And the scale is staggering. The number of connected IoT devices worldwide has been growing rapidly, surpassing billions of active endpoints (see <a href="ch18-bibliography.html#chapter-1">Chapter 1 bibliography</a>). The IoT market continues to expand year over year, driven by falling hardware costs, improving wireless connectivity, and growing demand for data-driven automation across every industry imaginable. We are still in the early chapters of this transformation, and the engineers who understand the full stack &mdash; from the physical layer to the cloud &mdash; will be the ones who shape it.
       </p>
 
       <div class="callout callout-note">
@@ -129,7 +128,7 @@
       </p>
 
       <p>
-        Consider your own home. Devices like the <strong>Ring</strong> video doorbell combine a camera, motion sensor, microphone, speaker, and Wi-Fi radio into a single unit that lets you see and speak with whoever is at your door &mdash; from anywhere on the planet. Smart home ecosystems go further, linking thermostats, lighting, locks, and appliances into coordinated systems that learn your preferences and optimize energy use. Now scale that idea up: <strong>ride-sharing platforms</strong> like Uber depend on a continuous stream of GPS data from millions of driver smartphones, matched in real time with rider requests, to solve a massive distributed optimization problem. Every ride you take is orchestrated by an IoT system, even if it does not feel like one.
+        Consider your own home. Devices like the <strong>Ring</strong> video doorbell (see <a href="ch18-bibliography.html#chapter-1">Chapter 1 bibliography</a>) combine a camera, motion sensor, microphone, speaker, and Wi-Fi radio into a single unit that lets you see and speak with whoever is at your door &mdash; from anywhere on the planet. Smart home ecosystems go further, linking thermostats, lighting, locks, and appliances into coordinated systems that learn your preferences and optimize energy use. Now scale that idea up: <strong>ride-sharing platforms</strong> like Uber depend on a continuous stream of GPS data from millions of driver smartphones, matched in real time with rider requests, to solve a massive distributed optimization problem. Every ride you take is orchestrated by an IoT system, even if it does not feel like one.
       </p>
 
       <p>
@@ -158,7 +157,7 @@
       <aside class="margin-note" id="note-actuators">Devices that convert electrical signals into physical action (motors, valves, LEDs, speakers, etc.).</aside>
 
       <p>
-        The variety of sensors available today is extraordinary. An accelerometer detects motion and orientation. A gyroscope measures angular velocity. A barometric pressure sensor can estimate altitude. A photodiode measures light intensity, while a thermistor tracks temperature. On the actuator side, servo motors can rotate to precise angles, stepper motors move in discrete increments, and relays switch high-power circuits on and off under digital control. In this course, you will work directly with several of these components, connecting them to your Raspberry Pi and writing the software that reads from sensors and drives actuators in response to real-world conditions.
+        The variety of sensors available today is extraordinary. An accelerometer detects motion and orientation. A gyroscope measures angular velocity. A barometric pressure sensor can estimate altitude. A photodiode measures light intensity, while a thermistor tracks temperature. On the actuator side, servo motors can rotate to precise angles, stepper motors move in discrete increments, and relays switch high-power circuits on and off under digital control. In this book, you will work directly with several of these components, connecting them to your Raspberry Pi and writing the software that reads from sensors and drives actuators in response to real-world conditions.
       </p>
 
       <h3>Embedded Processors</h3>
@@ -370,12 +369,7 @@
         If there is one device that has done more than any other to democratize embedded computing and IoT education, it is the Raspberry Pi. This credit-card-sized computer, originally designed to get kids excited about programming, has become the Swiss Army knife of IoT development &mdash; powerful enough to run a full Linux operating system, cheap enough to embed in student projects, and versatile enough to serve as the brain of everything from home automation systems to weather stations to industrial prototypes.
       </p>
 
-      <figure class="figure-portrait">
-        <img src="../images/people/eben-upton.svg" alt="Eben Upton" loading="lazy">
-        <figcaption>Eben Upton, Raspberry Pi founder. CC BY-SA 4.0.</figcaption>
-      </figure>
-
-      <p>
+<p>
         The Raspberry Pi story begins in 2006 at the <strong>University of Cambridge</strong>, where Eben Upton and his colleagues noticed a troubling decline in the skill level of computer science applicants. Fewer students were arriving with hands-on programming experience, partly because modern PCs had become too expensive and too precious for the kind of fearless tinkering that produced the hacker generation of the 1980s. The idea was simple: create a computer so cheap (around $35) and so robust that a child could experiment with it without worrying about breaking anything important. Why "Raspberry"? It follows a tradition of naming computers after fruit &mdash; think Apple, Blackberry, Acorn. And why "Pi"? It is a nod to <strong>Python</strong>, the programming language the creators originally envisioned as the primary way people would program the device.
       </p>
 
@@ -430,7 +424,7 @@
       </div>
 
       <p>
-        In this course, the Raspberry Pi will be your primary development platform. You will learn to set it up, connect sensors and actuators to its GPIO pins, run networked services on it, and use it as a gateway between the physical world and the cloud. Understanding the Raspberry Pi also means understanding Linux &mdash; which brings us to the next section.
+        In this book, the Raspberry Pi will be your primary development platform. You will learn to set it up, connect sensors and actuators to its GPIO pins, run networked services on it, and use it as a gateway between the physical world and the cloud. Understanding the Raspberry Pi also means understanding Linux &mdash; which brings us to the next section.
       </p>
 
       <!-- ============================================================
@@ -442,12 +436,7 @@
         The Raspberry Pi runs Linux. Your cloud server runs Linux. Android phones run Linux. The routers carrying your Internet traffic run Linux. To work in IoT &mdash; or in most areas of modern computing &mdash; you need to understand this operating system and the philosophy behind it. That story begins not with Linux, but with its ancestor: Unix.
       </p>
 
-      <figure class="figure-portrait">
-        <img src="../images/people/thompson-ritchie.jpg" alt="Ken Thompson and Dennis Ritchie at Bell Labs, 1973" loading="lazy">
-        <figcaption>Ken Thompson (left) &amp; Dennis Ritchie, Bell Labs, 1973. Public domain.</figcaption>
-      </figure>
-
-      <div class="callout callout-history">
+<div class="callout callout-history">
         <div class="callout-title">The Birth of Unix</div>
         <p>
           In 1964, Digital Equipment Corporation (DEC) released the <strong>PDP-7</strong>, a minicomputer that cost a fraction of the mainframes of its era. A few years later, in 1967, an ambitious project called <strong>Multics</strong> (Multiplexed Information and Computing Service) was underway at MIT, Bell Labs, and General Electric, aiming to build a time-sharing operating system that could serve many users simultaneously. Multics was technically innovative but painfully complex, and Bell Labs eventually pulled out of the project.
@@ -467,21 +456,11 @@
       </p>
       <aside class="margin-note" id="note-posix">Portable Operating System Interface &mdash; a family of IEEE standards specifying a standard operating system interface and environment.</aside>
 
-      <figure class="figure-portrait">
-        <img src="../images/people/richard-stallman.svg" alt="Richard Stallman" loading="lazy">
-        <figcaption>Richard Stallman, GNU project founder. CC BY-SA 3.0.</figcaption>
-      </figure>
-
-      <p>
+<p>
         In <strong>1984</strong>, <strong>Richard Stallman</strong> launched the <strong>GNU project</strong> (a recursive acronym for "GNU's Not Unix") with an audacious goal: to create a complete, free (as in freedom) operating system compatible with Unix. Over the next several years, the GNU project produced a C compiler (GCC), a text editor (Emacs), a debugger (GDB), and many of the core utilities that make up a Unix-like environment. What the project lacked was a kernel &mdash; the core of the operating system that manages hardware and processes.
       </p>
 
-      <figure class="figure-portrait">
-        <img src="../images/people/linus-torvalds.jpg" alt="Linus Torvalds" loading="lazy">
-        <figcaption>Linus Torvalds, Linux creator. CC BY 2.0.</figcaption>
-      </figure>
-
-      <p>
+<p>
         That missing piece arrived in <strong>1991</strong>, when <strong>Linus Torvalds</strong>, a 21-year-old computer science student at the University of Helsinki, posted a message to a Usenet newsgroup announcing that he was working on a free operating system kernel. That kernel became <strong>Linux</strong>. Combined with the GNU tools, it formed a complete, free, Unix-like operating system that anyone could use, study, modify, and distribute. Today, Linux powers the majority of the world's servers, all of the world's top 500 supercomputers, nearly all smartphones (via Android, which is built on the Linux kernel), and billions of embedded and IoT devices &mdash; including your Raspberry Pi.
       </p>
 
@@ -603,3 +582,4 @@
   <script src="../js/main.js"></script>
 </body>
 </html>
+

@@ -44,7 +44,6 @@
         <h1>Web Services &amp; APIs</h1>
         <p class="chapter-subtitle">HTTP, REST, JSON, and CoAP &mdash; the protocols and data formats that let machines talk to each other across the web, and how to build and consume real APIs.</p>
         <div class="chapter-meta">
-          <span>Based on Lecture 6</span>
           <span>~25 min read</span>
         </div>
       </div>
@@ -143,10 +142,10 @@
               ['Update', 'Replace resource', 'Yes'],
               ['Delete', 'Remove resource', 'Yes']
             ],
-            { title: 'REST Methods → CRUD Mapping' }
+            { title: 'REST Methods â†’ CRUD Mapping' }
           );
         </script>
-        <figcaption>Figure 6.1 — HTTP methods map to CRUD operations. GET, PUT, and DELETE are idempotent; POST is not.</figcaption>
+        <figcaption>Figure 6.1 &mdash; HTTP methods map to CRUD operations. GET, PUT, and DELETE are idempotent; POST is not.</figcaption>
       </div>
 
       <details class="chapter-quiz">
@@ -160,7 +159,7 @@
         </ul>
         <div class="quiz-answer">
           <button class="reveal-link">Reveal Answer</button>
-          <p class="answer-text"><strong>PUT</strong> is used to update (replace) an existing resource at a known URL. It is idempotent — sending the same PUT request multiple times produces the same result. POST creates new resources; GET reads them; PATCH applies partial modifications.</p>
+          <p class="answer-text"><strong>PUT</strong> is used to update (replace) an existing resource at a known URL. It is idempotent &mdash; sending the same PUT request multiple times produces the same result. POST creates new resources; GET reads them; PATCH applies partial modifications.</p>
         </div>
       </details>
 
@@ -319,12 +318,7 @@
         REST was introduced by Roy Fielding in his doctoral dissertation in 2000, and it generalizes the architecture of the World Wide Web beyond human-browsed websites to encompass any programmatic interaction between machines. The core insight is elegant: the same protocol (HTTP), the same methods (GET, POST, PUT, DELETE), and the same addressing scheme (URLs) that humans use to browse the web can be used by programs to interact with remote services. The only difference is the representation: instead of returning HTML designed for human eyes, a RESTful service returns structured data &mdash; typically JSON &mdash; designed for machine consumption.
       </p>
 
-      <figure class="figure-portrait">
-        <img src="../images/people/roy-fielding.jpg" alt="Roy Fielding" loading="lazy">
-        <figcaption>Roy Fielding, REST architect. CC BY-SA 3.0.</figcaption>
-      </figure>
-
-      <h3>RESTful Attributes</h3>
+<h3>RESTful Attributes</h3>
 
       <p>
         A truly RESTful API adheres to several key principles. First, it uses <strong>standard HTTP methods</strong> to perform operations on resources. You do not invent new verbs or encode actions in the URL; instead, the method (GET, POST, PUT, DELETE) tells the server what to do, and the URL tells it which resource to act on. Second, <strong>URIs represent resources</strong>. A resource might be a temperature reading, a user profile, or a list of IoT devices. Each resource has a unique URI that serves as its address. For example, a social media API might use URIs like <code>graph.facebook.com/bkrishnamachari</code> to represent a user's profile, or <code>graph.facebook.com/bkrishnamachari/friends</code> to represent that user's friends list.
@@ -350,7 +344,7 @@
       </div>
 
       <p>
-        REST is not the only way to build web services. Alternatives like GraphQL, gRPC, and SOAP each have their strengths. But REST is by far the most common approach, especially for public APIs and IoT services. Its simplicity, its reliance on existing HTTP infrastructure, and its natural fit with the CRUD model make it the default choice for the majority of web services you will encounter and build in this course.
+        REST is not the only way to build web services. Alternatives like GraphQL, gRPC, and SOAP each have their strengths. But REST is by far the most common approach, especially for public APIs and IoT services. Its simplicity, its reliance on existing HTTP infrastructure, and its natural fit with the CRUD model make it the default choice for the majority of web services you will encounter and build in this book.
       </p>
 
       <!-- ============================================================
@@ -387,7 +381,7 @@
             ]
           }, { title: 'JSON Object Structure', nodeWidth: 120 });
         </script>
-        <figcaption>Figure 6.2 — JSON objects can nest arbitrarily deep. Keys map to values, arrays, or other objects.</figcaption>
+        <figcaption>Figure 6.2 &mdash; JSON objects can nest arbitrarily deep. Keys map to values, arrays, or other objects.</figcaption>
       </div>
 
       <p>
@@ -605,7 +599,7 @@ print(data["sensor"])  # "temp-01"</code></pre>
       </div>
 
       <p>
-        Each format has its place. <strong>JSON</strong> is the best choice for APIs and data interchange between programs &mdash; it is compact, unambiguous, and universally supported. <strong>XML</strong> is used when you need schema validation, when you are interfacing with legacy systems, or when industry standards require it. <strong>YAML</strong> excels as a configuration format where humans need to read and edit the files directly. In this course, you will primarily work with JSON for API communication and YAML for configuration.
+        Each format has its place. <strong>JSON</strong> is the best choice for APIs and data interchange between programs &mdash; it is compact, unambiguous, and universally supported. <strong>XML</strong> is used when you need schema validation, when you are interfacing with legacy systems, or when industry standards require it. <strong>YAML</strong> excels as a configuration format where humans need to read and edit the files directly. In this book, you will primarily work with JSON for API communication and YAML for configuration.
       </p>
 
       <!-- ============================================================
@@ -701,13 +695,6 @@ print(data["sensor"])  # "temp-01"</code></pre>
       <p>
         CoAP also provides optional reliability through <strong>confirmable messages</strong>. When a CoAP message is marked as confirmable, the recipient must send an acknowledgment. If the sender does not receive an acknowledgment within a timeout period, it retransmits the message. This gives CoAP a lightweight reliability mechanism without the full weight of TCP. For non-critical data (like periodic sensor readings where a missed value is acceptable), messages can be sent as <strong>non-confirmable</strong>, trading reliability for efficiency.
       </p>
-
-      <div class="callout callout-note">
-        <div class="callout-title">CoAP in This Course</div>
-        <p>
-          You will work with CoAP directly in the lab exercises, using it to build lightweight IoT services that run on constrained devices. The <code>aiocoap</code> library in Python makes it straightforward to create CoAP servers and clients. When you do, remember that the default port is <strong>5683</strong> and the URI scheme is <code>coap://</code>. The interaction model will feel familiar if you have used HTTP REST &mdash; and that is exactly the point.
-        </p>
-      </div>
 
       <!-- ============================================================
            Section 6: Consuming APIs in Practice
@@ -988,3 +975,4 @@ print(r.status_code)  # 201 (Created)</code></pre>
   <script src="../js/main.js"></script>
 </body>
 </html>
+

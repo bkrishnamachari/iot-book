@@ -46,7 +46,6 @@
         <h1>Your Linux Toolkit</h1>
         <p class="chapter-subtitle">The operating system that runs most of the Internet, and your gateway to working with IoT devices.</p>
         <div class="chapter-meta">
-          <span>Based on Lectures 2&ndash;3</span>
           <span>~25 min read</span>
         </div>
       </div>
@@ -163,7 +162,7 @@
         on cloud instances and Raspberry Pi devices. Debian, Ubuntu's parent distribution, is known for
         its stability. Fedora tends to include newer software and serves as a testing ground for Red Hat
         Enterprise Linux. Arch Linux caters to users who want to build their system from the ground up,
-        choosing every component themselves. For this course, we will primarily use Ubuntu and Raspbian
+        choosing every component themselves. For IoT workflows, we will primarily use Ubuntu and Raspbian
         (a Debian derivative designed for the Raspberry Pi), but the commands you learn will transfer
         cleanly across virtually every distribution.
       </p>
@@ -215,7 +214,7 @@ ssh pi@10.102.231.120</code></pre>
       </p>
 
       <p>
-        This is exactly how you will work with IoT devices throughout this course. You will write code
+        This is exactly how many practical IoT workflows operate. You can write code
         on your laptop, push it to GitHub, pull it down onto your Raspberry Pi over SSH, and run it
         there. Getting comfortable with a text-only, command-line workflow is not just useful&mdash;it
         is essential. The rest of this chapter will make sure you are ready.
@@ -227,7 +226,7 @@ ssh pi@10.102.231.120</code></pre>
           Most IoT devices run "headless"&mdash;without a monitor, keyboard, or graphical desktop. This
           saves power, memory, and cost. SSH gives you full control over the device without any of that
           overhead. Learning to be productive at the command line is one of the most important skills
-          you will develop in this course.
+          you will develop in this book.
         </p>
       </div>
 
@@ -279,7 +278,7 @@ ssh pi@10.102.231.120</code></pre>
             ]
           }, { title: 'Linux Filesystem Hierarchy', nodeWidth: 100 });
         </script>
-        <figcaption>Figure 2.1 — The Linux filesystem hierarchy, rooted at /.</figcaption>
+        <figcaption>Figure 2.1 &mdash; The Linux filesystem hierarchy, rooted at /.</figcaption>
       </div>
 
       <h3>Working with Files</h3>
@@ -560,7 +559,7 @@ drwxr-xr-x  2 pi pi 4096 Jan 12 16:45 sensor_data</div>
             { label: 'stdout (1)', color: 'var(--accent-teal)' }
           ], { title: 'Unix Pipe Data Flow', direction: 'horizontal', boxWidth: 100 });
         </script>
-        <figcaption>Figure 2.2 — Data flows through Unix pipes: each command's stdout becomes the next command's stdin.</figcaption>
+        <figcaption>Figure 2.2 &mdash; Data flows through Unix pipes: each command's stdout becomes the next command's stdin.</figcaption>
       </div>
 
       <div class="code-block">
@@ -595,12 +594,7 @@ cat readings.csv | cut -d',' -f3 | sort -n | tail -5</code></pre>
         simple, interchangeable parts. It is a lesson that applies far beyond the command line.
       </p>
 
-      <figure class="figure-portrait">
-        <img src="../images/people/doug-mcilroy.svg" alt="Doug McIlroy" loading="lazy">
-        <figcaption>Doug McIlroy, inventor of Unix pipes. Public domain.</figcaption>
-      </figure>
-
-      <!-- Quiz 1: after pipes section -->
+<!-- Quiz 1: after pipes section -->
       <details class="chapter-quiz">
         <summary>Check Your Understanding</summary>
         <p class="quiz-question">What is the output of the following command? <code>echo "hello world" | wc -w</code></p>
@@ -627,7 +621,7 @@ cat readings.csv | cut -d',' -f3 | sort -n | tail -5</code></pre>
         </ul>
         <div class="quiz-answer">
           <button class="reveal-link">Reveal Answer</button>
-          <p class="answer-text"><code>grep "ERROR"</code> filters only lines containing "ERROR". <code>sort</code> arranges them alphabetically. <code>head -5</code> takes the first 5. So you get the <strong>first 5 error lines in sorted order</strong>. This kind of pipeline composition is how Unix tools become powerful — each tool does one thing, and pipes connect them.</p>
+          <p class="answer-text"><code>grep "ERROR"</code> filters only lines containing "ERROR". <code>sort</code> arranges them alphabetically. <code>head -5</code> takes the first 5. So you get the <strong>first 5 error lines in sorted order</strong>. This kind of pipeline composition is how Unix tools become powerful &mdash; each tool does one thing, and pipes connect them.</p>
         </div>
       </details>
 
@@ -690,13 +684,6 @@ cat readings.csv | cut -d',' -f3 | sort -n | tail -5</code></pre>
         with a single mistyped command.
       </p>
 
-      <blockquote>
-        <p>
-          "Make me a sandwich." "No." "Sudo make me a sandwich." "Okay."
-        </p>
-        <cite>&mdash; xkcd #149, illustrating the power of sudo</cite>
-      </blockquote>
-
       <!-- Quiz 2: after file permissions section -->
       <details class="chapter-quiz">
         <summary>Check Your Understanding</summary>
@@ -705,7 +692,7 @@ cat readings.csv | cut -d',' -f3 | sort -n | tail -5</code></pre>
           <li>Only the owner</li>
           <li data-correct>The owner and members of the group</li>
           <li>Everyone (owner, group, and others)</li>
-          <li>No one — execute permission is not set</li>
+          <li>No one &mdash; execute permission is not set</li>
         </ul>
         <div class="quiz-answer">
           <button class="reveal-link">Reveal Answer</button>
@@ -750,12 +737,7 @@ cat readings.csv | cut -d',' -f3 | sort -n | tail -5</code></pre>
         built on the same foundational design.
       </p>
 
-      <figure class="figure-portrait">
-        <img src="../images/people/bill-joy.svg" alt="Bill Joy" loading="lazy">
-        <figcaption>Bill Joy, vi creator &amp; Sun co-founder. CC BY 2.0.</figcaption>
-      </figure>
-
-      <p>
+<p>
         What makes Vi/Vim unusual&mdash;and initially confusing&mdash;is its use of
         <strong>modes</strong>. Most editors you have used are always in "insert" mode: you type, and
         characters appear. Vim is different. When you first open it, you are in
@@ -773,7 +755,7 @@ cat readings.csv | cut -d',' -f3 | sort -n | tail -5</code></pre>
         This modal design feels alien at first, but it has a logic to it. In Normal mode, you navigate
         and manipulate text with incredible efficiency, using single keystrokes instead of reaching for
         the mouse or pressing Ctrl-Shift-something. Experienced Vim users edit text at the speed of
-        thought. You do not need to become a Vim expert for this course, but you do need to know enough
+        thought. You do not need to become a Vim expert for every use case, but you do need to know enough
         to edit a configuration file on a remote device without panicking. The survival commands below
         will get you through.
       </p>
@@ -955,11 +937,11 @@ command_that_prints_too_much 2>/dev/null</code></pre>
       <aside class="margin-note" id="note-git">A distributed version control system that tracks changes to files over time, enabling collaboration, branching, and recovery of previous versions.</aside>
 
       <p>
-        In this course, Git serves a very practical role. The typical workflow looks like this: you write
-        and test code on your laptop, then <code>git push</code> your changes to a remote repository on
-        GitHub. Then you SSH into your Raspberry Pi and <code>git pull</code> those changes down. This
+        Git plays a very practical role in IoT development workflows. The typical pattern is simple: write
+        and test code on your laptop, <code>git push</code> changes to a remote repository on
+        GitHub, then SSH into your Raspberry Pi and <code>git pull</code> those changes down. This
         laptop-to-GitHub-to-Pi pipeline is clean, reliable, and gives you a complete history of every
-        change you have ever made. If something breaks, you can look at the diff between the working
+        change you have ever made. If something breaks, you can inspect the diff between the working
         version and the broken one. If you need to go back, you can revert to any previous commit.
       </p>
 
@@ -971,10 +953,12 @@ command_that_prints_too_much 2>/dev/null</code></pre>
             { label: 'git add', color: 'var(--accent-gold)' },
             { label: 'git commit', color: 'var(--accent-teal)' },
             { label: 'git push', color: 'var(--accent-cardinal)' },
-            { label: 'Raspberry Pi', color: '#059669' }
-          ], { title: 'Git Workflow', direction: 'horizontal', boxWidth: 110 });
+            { label: 'GitHub Repo', color: '#2563EB' },
+            { label: 'SSH to Raspberry Pi', color: '#059669' },
+            { label: 'git pull', color: 'var(--accent-cardinal)' }
+          ], { title: 'Git Deployment Workflow', direction: 'horizontal', boxWidth: 120 });
         </script>
-        <figcaption>Figure 2.3 — The Git workflow: edit, stage, commit, push to your Raspberry Pi.</figcaption>
+        <figcaption>Figure 2.3 &mdash; The Git workflow: edit, stage, commit, push to GitHub, then pull updates onto your Raspberry Pi.</figcaption>
       </div>
 
       <p>
@@ -1022,19 +1006,6 @@ git pull</code></pre>
         traceability. Start using it now, commit often, and write clear commit messages. Your future
         self will thank you.
       </p>
-
-      <div class="callout callout-important">
-        <div class="callout-title">The Git Workflow for This Course</div>
-        <p>
-          <strong>Laptop</strong> &rarr; <code>git push</code> &rarr; <strong>GitHub</strong> &rarr;
-          <code>git pull</code> &rarr; <strong>Raspberry Pi</strong>
-        </p>
-        <p>
-          This is the standard workflow you will use throughout this book. Write code on your laptop where
-          you have a comfortable editor and fast internet. Push to GitHub for backup and collaboration.
-          Pull onto your Raspberry Pi for deployment and testing. Repeat.
-        </p>
-      </div>
 
       <hr>
 
@@ -1084,3 +1055,4 @@ git pull</code></pre>
   <script src="../js/main.js"></script>
 </body>
 </html>
+

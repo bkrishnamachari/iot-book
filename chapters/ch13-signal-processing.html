@@ -51,7 +51,6 @@
         <h1>Signal Processing &amp; Control</h1>
         <p class="chapter-subtitle">From noisy measurements to intelligent action: the mathematics and algorithms that turn raw sensor readings into reliable data and precise control.</p>
         <div class="chapter-meta">
-          <span>Based on Lectures 16, 19</span>
           <span>~22 min read</span>
         </div>
       </div>
@@ -513,6 +512,17 @@ for freq, mag in dominant:
 
       <div class="diagram-container">
         <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createControlLoopBlockDiagram({
+            title: 'Closed-Loop Feedback Control Components',
+            width: 760,
+            height: 300
+          });
+        </script>
+        <figcaption>Figure 13.3a &mdash; A standard closed-loop control architecture: setpoint, summing junction, controller, actuator/plant, process output, sensor, and feedback path.</figcaption>
+      </div>
+
+      <div class="diagram-container">
+        <script>
           document.currentScript.parentElement.innerHTML += BookDiagrams.createComparisonDiagram(
             { title: 'Open-Loop Control', items: [
               'No feedback from output',
@@ -531,7 +541,7 @@ for freq, mag in dominant:
             { title: 'Open-Loop vs. Closed-Loop Control' }
           );
         </script>
-        <figcaption>Figure 13.3 &mdash; Open-loop control acts without feedback; closed-loop control continuously measures the output and adjusts, making it robust to disturbances and uncertainty.</figcaption>
+        <figcaption>Figure 13.3b &mdash; Open-loop control acts without feedback; closed-loop control continuously measures the output and adjusts, making it robust to disturbances and uncertainty.</figcaption>
       </div>
 
       <p>
@@ -559,6 +569,17 @@ for freq, mag in dominant:
       <p>
         The <strong>derivative (D) term</strong> looks at the rate of change of the error to anticipate the future. If the error is decreasing rapidly (the system is approaching the setpoint quickly), the D term acts as a brake, reducing the control output to prevent overshoot. If the error is increasing rapidly (the system is moving away from the setpoint), the D term adds extra corrective force. The derivative term is particularly valuable for improving stability and reducing oscillations. Its weakness is sensitivity to noise: because noise causes rapid changes in the error signal, the derivative of noisy data can be very large and erratic. For this reason, the D term is often combined with a low-pass filter on the error signal.
       </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createPidTermsDiagram({
+            title: 'PID Controller Structure: P, I, and D Terms',
+            width: 700,
+            height: 300
+          });
+        </script>
+        <figcaption>Figure 13.4a &mdash; The PID controller computes control output as the sum of proportional, integral, and derivative contributions derived from the same error signal.</figcaption>
+      </div>
 
       <div class="code-block">
         <div class="code-block-header">
@@ -597,7 +618,7 @@ class PIDController:
 
 # Simulate a water heater reaching a target temperature
 pid = PIDController(kp=2.0, ki=0.1, kd=1.0, dt=1.0)
-setpoint = 60.0        # Target: 60°C
+setpoint = 60.0        # Target: 60Â°C
 temperature = 20.0     # Start at room temperature
 
 for step in range(50):
@@ -605,7 +626,7 @@ for step in range(50):
     # Simple plant model: temperature changes proportionally to control
     temperature += control * 0.05 - 0.1 * (temperature - 20)  # heat + cooling
     if step % 10 == 0:
-        print(f"Step {step:3d}: temp = {temperature:.1f}°C, error = {setpoint - temperature:.1f}°C")</code></pre>
+        print(f"Step {step:3d}: temp = {temperature:.1f}Â°C, error = {setpoint - temperature:.1f}Â°C")</code></pre>
       </div>
 
       <div class="terminal">
@@ -617,11 +638,11 @@ for step in range(50):
         </div>
         <div class="terminal-body">
           <div><span class="prompt">$ </span><span class="command">python3 pid_controller.py</span></div>
-          <div><span class="highlight">Step   0: temp = 24.0°C, error = 36.0°C</span></div>
-          <div><span class="highlight">Step  10: temp = 52.8°C, error = 7.2°C</span></div>
-          <div><span class="highlight">Step  20: temp = 59.1°C, error = 0.9°C</span></div>
-          <div><span class="highlight">Step  30: temp = 60.0°C, error = 0.0°C</span></div>
-          <div><span class="highlight">Step  40: temp = 60.0°C, error = 0.0°C</span></div>
+          <div><span class="highlight">Step   0: temp = 24.0Â°C, error = 36.0Â°C</span></div>
+          <div><span class="highlight">Step  10: temp = 52.8Â°C, error = 7.2Â°C</span></div>
+          <div><span class="highlight">Step  20: temp = 59.1Â°C, error = 0.9Â°C</span></div>
+          <div><span class="highlight">Step  30: temp = 60.0Â°C, error = 0.0Â°C</span></div>
+          <div><span class="highlight">Step  40: temp = 60.0Â°C, error = 0.0Â°C</span></div>
         </div>
       </div>
 
@@ -630,6 +651,17 @@ for step in range(50):
       <p>
         The behavior of a PID controller is entirely determined by its three gain parameters: <em>K<sub>p</sub></em>, <em>K<sub>i</sub></em>, and <em>K<sub>d</sub></em>. Tuning these parameters is both an art and a science. The system's response can be characterized in terms of <strong>damping</strong>: an <strong>underdamped</strong> system oscillates around the setpoint before settling (too much P or I, not enough D); an <strong>overdamped</strong> system approaches the setpoint slowly without oscillation (too much D, not enough P); a <strong>critically damped</strong> system reaches the setpoint as quickly as possible without oscillating, which is usually the ideal.
       </p>
+
+      <div class="diagram-container">
+        <script>
+          document.currentScript.parentElement.innerHTML += BookDiagrams.createDampingResponseDiagram({
+            title: 'Step Responses for Underdamped, Critically Damped, and Overdamped Systems',
+            width: 640,
+            height: 320
+          });
+        </script>
+        <figcaption>Figure 13.4b &mdash; Damping regimes in control response: underdamped oscillates around the setpoint, critically damped reaches fastest without overshoot, and overdamped responds slowly without oscillation.</figcaption>
+      </div>
 
       <p>
         A practical rule of thumb for tuning toward a critically damped response: start with the P gain to get the system responding at the desired speed, then add D gain to dampen any oscillations and prevent overshoot, and finally add a small amount of I gain to eliminate steady-state error. If the system is underdamped (oscillating too much), reduce P and I while increasing D. If it is overdamped (too sluggish), increase P and reduce D. The interaction between the three terms is nonlinear and system-dependent, which is why PID tuning has inspired decades of research and practical methodology, from the Ziegler-Nichols tuning rules to modern auto-tuning algorithms.
@@ -646,7 +678,7 @@ for step in range(50):
             { label: 'Sensor (Feedback)', color: '#059669' }
           ], { title: 'PID Control Loop', direction: 'horizontal', boxWidth: 110, arrowLen: 30 });
         </script>
-        <figcaption>Figure 13.4 &mdash; The PID control loop: the setpoint defines the desired output; the error drives the PID controller; the controller signal drives the plant; and the sensor feeds back the measured output for the next cycle.</figcaption>
+        <figcaption>Figure 13.4c &mdash; The PID control loop: the setpoint defines the desired output; the error drives the PID controller; the controller signal drives the plant; and the sensor feeds back the measured output for the next cycle.</figcaption>
       </div>
 
       <p>
@@ -885,3 +917,4 @@ print(f"Total squared error: {cost:.1f}")</code></pre>
   <script src="../js/main.js"></script>
 </body>
 </html>
+
